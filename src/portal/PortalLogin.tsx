@@ -4,7 +4,6 @@ import { supabase } from '@/lib/supabase'
 import { setPortalSession } from '@/lib/portalAuth'
 import { BrandMark } from '@/components/layout/BrandMark'
 
-const LOCKOUT_MESSAGE = 'Demasiados intentos. Intenta de nuevo en unos minutos.'
 
 export function PortalLogin() {
   const navigate = useNavigate()
