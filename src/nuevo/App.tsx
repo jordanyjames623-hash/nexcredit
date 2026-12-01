@@ -78,14 +78,14 @@ export default function NuevoApp() {
           <Route path="/clientes/:id" element={<ClientDetail />} />
           <Route path="/prestamos/:id" element={<LoanDetail />} />
           <Route path="/caja" element={<CashRegister />} />
-          <Route path="/comisiones" element={<Commissions />} />
-          <Route path="/renovaciones" element={<Renewals />} />
-          <Route path="/cobranza" element={<Collections />} />
-          <Route path="/rutas" element={<RoutesPage />} />
-          <Route path="/rutas/:id" element={<RouteDetail />} />
-          <Route path="/rutear" element={<Rutear />} />
-          <Route path="/gastos" element={<Expenses />} />
-          <Route path="/calendario" element={<CollectionCalendar />} />
+          <Route path="/comisiones" element={<RequirePaid feature="comisiones"><Commissions /></RequirePaid>} />
+          <Route path="/renovaciones" element={<RequirePaid feature="renovaciones"><Renewals /></RequirePaid>} />
+          <Route path="/cobranza" element={<RequirePaid feature="cobranza"><Collections /></RequirePaid>} />
+          <Route path="/rutas" element={<RequirePaid feature="rutas"><RoutesPage /></RequirePaid>} />
+          <Route path="/rutas/:id" element={<RequirePaid feature="rutas"><RouteDetail /></RequirePaid>} />
+          <Route path="/rutear" element={<RequirePaid feature="ruteo"><Rutear /></RequirePaid>} />
+          <Route path="/gastos" element={<RequirePaid feature="gastos"><Expenses /></RequirePaid>} />
+          <Route path="/calendario" element={<RequirePaid feature="calendario"><CollectionCalendar /></RequirePaid>} />
           <Route path="/reportes" element={<Reports />} />
           <Route path="/colaboradores" element={<RequirePaid feature="colaboradores"><Collaborators /></RequirePaid>} />
           <Route path="/colaboradores/:id" element={<RequirePaid feature="colaboradores"><CollaboratorDetail /></RequirePaid>} />
