@@ -3,6 +3,9 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Banknote, Calculator, CreditCard, DollarSign, FileText, Home as HomeIcon, LayoutGrid, Plus, UserPlus, Users, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { useAuth from '@/contexts/AuthContext'
+import { GlobalSearch from '@/components/layout/GlobalSearch'
+import { visibleGroups, flatNav from '@/components/layout/navConfig'
 import { Splash } from './Splash'
 import { applyTheme, getTheme } from './theme'
 
@@ -40,6 +43,9 @@ export function Layout() {
   const [sheet, setSheet] = useState(false)
   const [showSplash, setShowSplash] = useState(() => sessionStorage.getItem('nc_splash') !== '1')
   const { pathname } = useLocation()
+  const { business, isOwner } = useAuth()
+  const isBasic = business?.subscription_plan === 'basic'
+  const pages = flatNav(visibleGroups(isOwner, isBasic))
 
   // Al cambiar de pagina se vuelve arriba (como en la app anterior): si no, al tocar una
   // opcion de Mas se aterriza a mitad de la pantalla nueva y parece que no abrio.
@@ -80,6 +86,9 @@ export function Layout() {
         {/* Las pantallas de Mas se descargan bajo demanda (lazy): sin este Suspense, al
            tocar una opcion la app se quedaba en blanco/trabada en vez de mostrar el
            "Cargando…" mientras llega el archivo. La app anterior lo tenia en PageTransition. */}
+        <div className="mb-3">
+          <GlobalSearch pages={pages} />
+        </div>
         <Suspense fallback={<p className="py-10 text-center text-sm text-[var(--nc-muted)]">Cargando…</p>}>
           <Outlet />
         </Suspense>
