@@ -22,6 +22,8 @@ function Pill({ kind }: { kind: 'ok' | 'late' | 'paid' }) {
 
 export function Loans() {
   const [filter, setFilter] = useState<Filter>('all')
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase()
   const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santo_Domingo' })
 
   const balancesQuery = useQuery({
@@ -91,8 +93,12 @@ export function Loans() {
   }).sort((a, b) => b.loan_number - a.loan_number)
 
   const filtered = rows.filter((r) => {
-    if (filter === 'all') return true
-    return r.kind === filter
+    if (filter !== 'all' && r.kind !== filter) return false
+    if (!needle) return true
+    const name = (clientById.get(r.client_id)?.full_name ?? '').toLowerCase()
+    const num = String(r.loan_number)
+    const code = 'pr-' + num.padStart(4, '0')
+    return name.includes(needle) || num.includes(needle) || code.includes(needle)
   })
 
   return (
@@ -102,6 +108,7 @@ export function Loans() {
         <p className="text-sm text-[var(--nc-muted)]">Todos tus préstamos en una sola lista, con el progreso a la vista y el pago a un toque.</p>
       </div>
 
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar préstamo por cliente o número…" className="w-full rounded-xl bg-[var(--nc-card)] px-4 py-3 text-sm text-[var(--nc-text)] outline-none placeholder:text-[var(--nc-faint)] focus:ring-2 focus:ring-[#2563EB]" />
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
           <button key={f.v} onClick={() => setFilter(f.v)}
@@ -114,7 +121,7 @@ export function Loans() {
       {balancesQuery.isLoading && <p className="text-sm text-[var(--nc-muted)]">Cargando…</p>}
       {balancesQuery.error && <p className="text-sm text-red-400">No se pudieron cargar los préstamos.</p>}
       {!balancesQuery.isLoading && filtered.length === 0 && (
-        <div className="rounded-2xl bg-[var(--nc-card)] px-4 py-6 text-center text-sm text-[var(--nc-muted)]">Sin préstamos en este filtro.</div>
+        <div className="rounded-2xl bg-[var(--nc-card)] px-4 py-6 text-center text-sm text-[var(--nc-muted)]">{needle ? 'Sin préstamos con ese criterio.' : 'Sin préstamos en este filtro.'}</div>
       )}
 
       <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
