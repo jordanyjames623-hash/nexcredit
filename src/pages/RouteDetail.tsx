@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { money } from '@/lib/format'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useAuth } from '@/contexts/AuthContext'
 import { RouteMap, type MapClient } from '@/components/RouteMap'
+import { Modal } from '@/components/ui/Modal'
 
 type RouteRow = { id: string; name: string; description: string | null; is_active: boolean }
 type Balance = {
@@ -19,10 +20,24 @@ type Collaborator = { user_id: string; full_name: string }
 
 export function RouteDetail() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const qc = useQueryClient()
   const isOnline = useOnlineStatus()
   const { isOwner, hasPermission } = useAuth()
   const canManage = (isOwner || hasPermission('routes.manage')) && isOnline
+  const [showDelete, setShowDelete] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('routes').update({ deleted_at: new Date().toISOString(), is_active: false }).eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['route-balances'] })
+      navigate('/rutas')
+    },
+    onError: (e: any) => setDeleteError(e.message ?? 'No se pudo eliminar la ruta.')
+  })
 
   const routeQuery = useQuery({
     queryKey: ['route', id],
@@ -166,10 +181,25 @@ export function RouteDetail() {
 
   return (
     <div className="space-y-6">
+      {deleteError && <p className="rounded bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{deleteError}</p>}
+      {showDelete && (
+        <Modal title="Eliminar ruta" subtitle={routeQuery.data?.name ?? ''} onClose={() => setShowDelete(false)} size="sm">
+          <div className="space-y-4">
+            <p className="text-sm text-content-muted">Los clientes de esta ruta quedarán sin ruta. Esta acción queda registrada en el historial de auditoría.</p>
+            <div className="flex gap-2">
+              <button onClick={() => { setShowDelete(false); deleteMutation.mutate() }} disabled={deleteMutation.isPending} className="btn-solid">
+                {deleteMutation.isPending ? 'Eliminando…' : 'Eliminar ruta'}
+              </button>
+              <button onClick={() => setShowDelete(false)} className="text-sm text-content-muted">Cancelar</button>
+            </div>
+          </div>
+        </Modal>
+      )}
       <div className="flex items-start justify-between">
         <div>
           <h1 className="t-h1 text-content">{route.name}</h1>
           {route.description && <p className="text-sm text-content-muted">{route.description}</p>}
+          {canManage && (<button onClick={() => setShowDelete(true)} className="text-sm text-danger hover:underline">Eliminar ruta</button>)}
         </div>
         <Link to="/rutas" className="text-sm text-primary hover:underline">Todas las rutas</Link>
       </div>
