@@ -61,7 +61,7 @@ if (saving) return
       {msg && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400" role="alert">{msg}</p>}
 
       <form onSubmit={createClient} className="space-y-3 rounded-2xl bg-[var(--nc-card)] p-4">
-        <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre completo"
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre completo"
           className={field} />
         <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Teléfono (opcional)" inputMode="tel"
           className={field} />
