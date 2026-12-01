@@ -125,6 +125,9 @@ export function ClientDetail() {
       if ((activeLoans ?? []).length > 0) {
         throw new Error('Este cliente tiene préstamos activos y no se puede eliminar. Salda sus préstamos primero.')
       }
+      // Al borrar el cliente, borrar también sus solicitudes para que no queden huérfanas.
+      const { error: appsError } = await supabase.from('loan_applications').delete().eq('client_id', id)
+      if (appsError) throw appsError
       const { error } = await supabase.from('clients').update({ deleted_at: new Date().toISOString() }).eq('id', id)
       if (error) throw error
     },
@@ -132,6 +135,8 @@ export function ClientDetail() {
       qc.invalidateQueries({ queryKey: ['clients'] })
       qc.invalidateQueries({ queryKey: ['nuevo_clients'] })
       qc.invalidateQueries({ queryKey: ['client', id] })
+      qc.invalidateQueries({ queryKey: ['applications'] })
+      qc.invalidateQueries({ queryKey: ['dashboard_applications_summary'] })
       navigate('/clientes')
     },
     onError: (e: any) => setDeleteError(e.message ?? 'No se pudo eliminar el cliente.')
