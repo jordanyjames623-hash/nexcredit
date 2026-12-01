@@ -55,7 +55,8 @@ export function PortalLogin() {
       setInfo('Te enviamos un código a tu teléfono registrado. Vence en 10 minutos.')
       setMode('confirm')
     } catch (err: any) {
-      setError(err.message ?? 'No se pudo enviar el código.')
+      const msg = err?.message ?? ''
+      setError(msg.includes('Failed to send a request') ? 'La recuperación por SMS aún no está activada. Contacta al negocio donde tienes tu préstamo.' : (msg || 'No se pudo enviar el código.'))
     } finally {
       setUnlockLoading(false)
     }
@@ -110,7 +111,7 @@ export function PortalLogin() {
                 value={pin} onChange={(e) => setPin(e.target.value)} />
             </div>
             <button type="submit" disabled={loading} className="btn-solid w-full">{loading ? 'Entrando…' : 'Entrar'}</button>
-            {error === LOCKOUT_MESSAGE && documentId.trim() && (
+            {documentId.trim() && (
               <button type="button" onClick={() => { setError(null); setMode('request') }} className="w-full text-center text-xs font-medium text-primary hover:underline">
                 ¿Olvidaste tu PIN o te quedaste bloqueado? Recupéralo con tu teléfono
               </button>
