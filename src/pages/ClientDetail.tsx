@@ -459,6 +459,7 @@ function EditClientForm({ client, onDone }: { client: ClientRow; onDone: () => v
   const [whatsapp, setWhatsapp] = useState(client.whatsapp ?? '')
   const [address, setAddress] = useState(client.address ?? '')
   const [sector, setSector] = useState(client.sector ?? '')
+  const [documentId, setDocumentId] = useState(client.document_id ?? '')
   const [notes, setNotes] = useState(client.notes ?? '')
   const [branchId, setBranchId] = useState(client.branch_id ?? '')
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(
@@ -471,7 +472,7 @@ function EditClientForm({ client, onDone }: { client: ClientRow; onDone: () => v
     mutationFn: async () => {
       const payload: Record<string, unknown> = {
         full_name: fullName.trim(), phone: phone.trim() || null, whatsapp: whatsapp.trim() || null,
-        address: address.trim() || null, sector: sector.trim() || null, notes: notes.trim() || null,
+        address: address.trim() || null, sector: sector.trim() || null, document_id: documentId.trim() || null, notes: notes.trim() || null,
         latitude: location?.lat ?? null, longitude: location?.lng ?? null,
         location_captured_at: location ? new Date().toISOString() : null
       }
@@ -499,6 +500,7 @@ function EditClientForm({ client, onDone }: { client: ClientRow; onDone: () => v
         <div className="min-w-0"><label className="field-label">Teléfono</label><input aria-label="Teléfono" className="field-input w-full min-w-0" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
         <div className="min-w-0"><label className="field-label">WhatsApp</label><input aria-label="WhatsApp" className="field-input w-full min-w-0" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} /></div>
         <div className="min-w-0"><label className="field-label">Sector</label><input aria-label="Sector" className="field-input w-full min-w-0" value={sector} onChange={(e) => setSector(e.target.value)} /></div>
+        <div className="min-w-0"><label className="field-label">Cédula</label><input aria-label="Cédula" className="field-input w-full min-w-0" value={documentId} onChange={(e) => setDocumentId(e.target.value)} /></div>
         <div className="col-span-2"><label className="field-label">Dirección</label><input aria-label="Dirección" className="field-input" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
         <div className="col-span-2"><label className="field-label">Notas</label><input aria-label="Notas" className="field-input" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         <div className="col-span-2"><BranchPicker value={branchId} onChange={setBranchId} emptyLabel="Sin sucursal" /></div>
