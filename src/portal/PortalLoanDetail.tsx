@@ -59,7 +59,7 @@ export function PortalLoanDetail() {
               <table className="table-modern min-w-[420px]">
                 <thead><tr><th>#</th><th>Fecha</th><th className="text-right">Monto</th><th>Estado</th></tr></thead>
                 <tbody>
-                  {data.installments.map((i) => (
+                  {(data.installments ?? []).map((i) => (
                     <tr key={i.number}>
                       <td className="text-content-muted">{i.number}</td>
                       <td className="text-content-muted">{shortDate(i.due_date)}</td>
