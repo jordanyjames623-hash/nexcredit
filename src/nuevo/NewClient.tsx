@@ -27,7 +27,8 @@ export function NewClient() {
 
   async function createClient(e: FormEvent) {
     e.preventDefault()
-    if (!name.trim() || saving) return
+if (saving) return
+    if (!name.trim()) { setMsg('El nombre es obligatorio.'); return }
     setSaving(true)
     setMsg(null)
     const { error } = await supabase.from('clients').insert({
