@@ -232,7 +232,7 @@ export function RouteDetail() {
         )}
                 {clientsInRoute.length === 0 && <p className="px-5 py-6 text-center text-sm text-content-muted">Sin clientes asignados.</p>}
     <ul className="divide-y divide-line">
-                    ){clientsInRoute.map((c) => (
+                    {clientsInRoute.map((c) => (
             <li key={c.id} className="flex items-center justify-between px-5 py-3">
               <div className="min-w-0"><Link to={`/clientes/${c.id}`} className="text-sm text-content hover:text-primary">
                 {c.full_name} <span className="text-xs text-content-muted">{c.phone ?? ''}</span>
