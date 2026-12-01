@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/Toast'
 import { money, shortDate } from '@/lib/format'
 import { useAuth } from '@/contexts/AuthContext'
 import { planErrorMessage } from '@/components/UpgradeToProModal'
+import { Modal } from '@/components/ui/Modal'
 
 type Status = 'new' | 'in_review' | 'approved' | 'rejected' | 'disbursed'
 type Frequency = 'weekly' | 'biweekly' | 'monthly'
@@ -43,6 +44,7 @@ export function Applications() {
   const [rejectingId, setRejectingId] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const listQuery = useQuery({
     queryKey: ['applications'],
@@ -66,6 +68,20 @@ export function Applications() {
     },
     onError: (e: any) => setError(planErrorMessage(e.message) ?? e.message ?? 'No se pudo actualizar la solicitud.')
   })
+  const deleteMutation = useMutation({
+    mutationFn: async (appId: string) => {
+      const { error: delError } = await supabase.from('loan_applications').delete().eq('id', appId)
+      if (delError) throw delError
+    },
+    onSuccess: () => {
+      toast.success('Solicitud eliminada')
+      setDeletingId(null)
+      qc.invalidateQueries({ queryKey: ['applications'] })
+      qc.invalidateQueries({ queryKey: ['dashboard_applications_summary'] })
+    },
+    onError: (e: any) => setError(e.message ?? 'No se pudo eliminar la solicitud.')
+  })
+  
 
   const all = listQuery.data ?? []
   const rows = filter === 'all' ? all : all.filter((a) => a.status === filter)
@@ -106,9 +122,24 @@ export function Applications() {
       </div>
 
       {error && <p className="rounded bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
+      {deletingId && (
+      <Modal title="Eliminar solicitud" subtitle={all.find((a) => a.id === deletingId)?.applicant_name ?? ''} onClose={() => setDeletingId(null)} size="sm">
+      <div className="space-y-4">
+        <p className="text-sm text-content-muted">Esta solicitud se eliminará de forma permanente.</p>
+        <div className="flex gap-2">
+          <button onClick={() => deleteMutation.mutate(deletingId)} disabled={deleteMutation.isPending} className="btn-solid">
+            {deleteMutation.isPending ? 'Eliminando…' : 'Eliminar solicitud'}
+          </button>
+          <button onClick={() => setDeletingId(null)} className="text-sm text-content-muted">Cancelar</button>
+        </div>
+      </div>
+    </Modal>
+      )}
       {listQuery.isLoading && <p className="text-sm text-content-muted">Cargando…</p>}
-      {listQuery.error && <p className="text-sm text-danger">No se pudieron cargar las solicitudes.</p>}
+              {listQuery.error && <p className="text-sm text-danger">No se pudieron cargar las solicitudes.</p>}
+        
       {!listQuery.isLoading && rows.length === 0 && (
+        
         <p className="glass-card p-6 text-center text-sm text-content-muted">No hay solicitudes en esta vista.</p>
       )}
 
@@ -166,6 +197,9 @@ export function Applications() {
                 {a.status === 'disbursed' && a.loan_id && (
                   <Link to={`/prestamos/${a.loan_id}`} className="text-xs font-medium text-primary hover:underline">Ver préstamo</Link>
                 )}
+                {isOwner && (
+              <button onClick={() => setDeletingId(a.id)} className="text-xs font-medium text-danger hover:underline">Eliminar              </button>
+              )}
               </div>
 
               {rejectingId === a.id && (
