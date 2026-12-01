@@ -74,11 +74,11 @@ export function PortalLoanDetail() {
 
           <div className="glass-card p-5">
             <h2 className="mb-3 text-sm font-semibold text-content">Tus pagos</h2>
-            {data.payments.length === 0 ? (
+            {(data.payments ?? []).length === 0 ? (
               <p className="text-sm text-content-muted">Aún no hay pagos registrados.</p>
             ) : (
               <div className="space-y-2">
-                {data.payments.map((p) => {
+                {(data.payments ?? []).map((p) => {
                   const { date, time } = dateTime(p.paid_at)
                   return (
                     <div key={p.receipt_number} className="flex items-center justify-between rounded-xl border border-line px-3 py-2.5 text-sm">
