@@ -95,8 +95,7 @@ export function ActivityLog() {
             <div key={l.id} className={hasDiff ? 'cursor-pointer' : ''} onClick={() => hasDiff && setExpandedId(expandedId === l.id ? null : l.id)}>
               <div className="flex items-center justify-between px-5 py-3">
                 <div>
-                  
-                  <p className={`text-sm ${DELETION_ACTIONS.has(l.action) ? 'text-danger font-medium' : 'text-content'}`}>
+                                    <p className={`text-sm ${DELETION_ACTIONS.has(l.action) ? 'text-danger font-medium' : 'text-content'}`}>
                     {ACTION_LABEL[l.action] ?? l.action}{hasBeforeAfter ? <span className="ml-1.5 text-xs text-primary">(ver antes/después)</span> : hasMeta ? <span className="ml-1.5 text-xs text-primary">(ver detalle)</span> : null}
                   </p>
                   <p className="text-xs text-content-muted">{l.user_name ?? '—'} · {new Date(l.created_at).toLocaleString('es-DO')}</p>
