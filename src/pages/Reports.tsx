@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { money, shortDate, dateTime } from '@/lib/format'
 import { downloadCsv } from '@/lib/csv'
 import { downloadXlsx } from '@/lib/xlsx'
+import { downloadReportPdf } from '@/lib/reportPdf'
 import { useAuth } from '@/contexts/AuthContext'
 import { useChartColors } from '@/hooks/useChartColors'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -160,7 +161,7 @@ export function Reports() {
   const s = summaryQuery.data
   const p = portfolioQuery.data
 
-  function exportReport(format: 'csv' | 'xlsx') {
+  function exportReport(format: 'csv' | 'xlsx' | 'pdf') {
     if (!s || !p) return
     const rows: Record<string, unknown>[] = [
       { seccion: 'Resumen', concepto: 'Capital colocado', monto: s.capital.colocado },
@@ -180,11 +181,19 @@ export function Reports() {
       pagos_anulados: u.pagos_anulados, clientes_creados: u.clientes_creados, prestamos_creados: u.prestamos_creados, monto_cobrado: u.monto_cobrado
     }))
     const baseName = `capitalia-reporte-${period}-${p.period.from}_${p.period.to}`
+    if (format === 'pdf') {
+      downloadReportPdf(`${baseName}.pdf`, {
+        businessName: business?.name ?? 'NEXCREDIT',
+        title: `Reporte de ${TAB_LABEL[tab]}`,
+        period: `${p.period.from} — ${p.period.to}`,
+      }, rows)
+      return
+    }
     if (format === 'xlsx') downloadXlsx(`${baseName}.xlsx`, rows)
     else downloadCsv(`${baseName}.csv`, rows)
   }
 
-  const donutData = s ? [
+const donutData = s ? [
     { name: 'Capital recuperado', value: s.capital.recuperado },
     { name: 'Intereses + mora', value: s.ingresos.interes_cobrado + s.ingresos.mora_cobrada }
   ] : []
@@ -209,7 +218,7 @@ export function Reports() {
             <button onClick={() => exportReport('xlsx')} disabled={!s || !p} className="btn-secondary !px-3 !py-1.5 text-xs">Exportar Excel</button>
           )}
           {canExportPdf && (
-            <button onClick={() => window.print()} disabled={!s || !p} className="btn-secondary !px-3 !py-1.5 text-xs">Exportar PDF</button>
+            <button onClick={() => exportReport('pdf')} disabled={!s || !p} className="btn-secondary !px-3 !py-1.5 text-xs">Exportar PDF</button>
           )}
         </div>
       </div>
