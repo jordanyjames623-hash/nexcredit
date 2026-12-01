@@ -160,7 +160,7 @@ export function RouteDetail() {
   }, [collaboratorsQuery.data, collectorsQuery.data])
 
   if (routeQuery.isLoading) return <p className="text-sm text-content-muted">Cargando…</p>
-  if (routeQuery.error || !routeQuery.data) return <p className="text-sm text-danger">Ruta no encontra).</p>
+  if (routeQuery.error || !routeQuery.data) return <p className="text-sm text-danger">Ruta no encontrada.</p>
   const route = routeQuery.data
   const balance = balanceQuery.data
 
@@ -230,9 +230,8 @@ export function RouteDetail() {
               Sin mapa: ningún cliente de esta ruta tiene ubicación guardada. Agrégala desde la ficha del cliente (Editar → Ubicación).</p>        
           )                  
         )}
-        ({clientsInRoute.length === 0 && <p className="px-5 py-6 text-center text-sm text-content-muted">Sin clientes asignados.</p>}
-        <ul className="divide-y divide
-          ne">
+        
+      <ul className="divide-y divide-line">
                     ){clientsInRoute.map((c) => (
             <li key={c.id} className="flex items-center justify-between px-5 py-3">
               <div className="min-w-0"><Link to={`/clientes/${c.id}`} className="text-sm text-content hover:text-primary">
