@@ -1,6 +1,8 @@
+import { Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { RequirePaid } from '@/components/RequirePaid'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { lazyPage } from '@/lib/lazyPage'
 import { Login } from '@/pages/Login'
 import { Signup } from '@/pages/Signup'
@@ -56,9 +58,9 @@ export default function NuevoApp() {
       <Route path="/registrar" element={<Signup />} />
       <Route path="/recuperar" element={<ForgotPassword />} />
       <Route path="/restablecer" element={<ResetPassword />} />
-      <Route path="/portal/entrar" element={<PortalLogin />} />
-      <Route path="/portal" element={<PortalSummary />} />
-      <Route path="/portal/prestamos/:id" element={<PortalLoanDetail />} />
+      <Route path="/portal/entrar" element={<ErrorBoundary><Suspense fallback={<div className="flex min-h-screen items-center justify-center text-content-muted">Cargando…</div>}><PortalLogin /></Suspense></ErrorBoundary>} />
+      <Route path="/portal" element={<ErrorBoundary><Suspense fallback={<div className="flex min-h-screen items-center justify-center text-content-muted">Cargando…</div>}><PortalSummary /></Suspense></ErrorBoundary>} />
+      <Route path="/portal/prestamos/:id" element={<ErrorBoundary><Suspense fallback={<div className="flex min-h-screen items-center justify-center text-content-muted">Cargando…</div>}><PortalLoanDetail /></Suspense></ErrorBoundary>} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
@@ -76,14 +78,14 @@ export default function NuevoApp() {
           <Route path="/clientes/:id" element={<ClientDetail />} />
           <Route path="/prestamos/:id" element={<LoanDetail />} />
           <Route path="/caja" element={<CashRegister />} />
-          <Route path="/comisiones" element={<RequirePaid feature="comisiones"><Commissions /></RequirePaid>} />
-          <Route path="/renovaciones" element={<RequirePaid feature="renovaciones"><Renewals /></RequirePaid>} />
-          <Route path="/cobranza" element={<RequirePaid feature="cobranza"><Collections /></RequirePaid>} />
-          <Route path="/rutas" element={<RequirePaid feature="rutas"><RoutesPage /></RequirePaid>} />
-          <Route path="/rutas/:id" element={<RequirePaid feature="rutas"><RouteDetail /></RequirePaid>} />
-          <Route path="/rutear" element={<RequirePaid feature="ruteo"><Rutear /></RequirePaid>} />
-          <Route path="/gastos" element={<RequirePaid feature="gastos"><Expenses /></RequirePaid>} />
-          <Route path="/calendario" element={<RequirePaid feature="calendario"><CollectionCalendar /></RequirePaid>} />
+          <Route path="/comisiones" element={<Commissions />} />
+          <Route path="/renovaciones" element={<Renewals />} />
+          <Route path="/cobranza" element={<Collections />} />
+          <Route path="/rutas" element={<RoutesPage />} />
+          <Route path="/rutas/:id" element={<RouteDetail />} />
+          <Route path="/rutear" element={<Rutear />} />
+          <Route path="/gastos" element={<Expenses />} />
+          <Route path="/calendario" element={<CollectionCalendar />} />
           <Route path="/reportes" element={<Reports />} />
           <Route path="/colaboradores" element={<RequirePaid feature="colaboradores"><Collaborators /></RequirePaid>} />
           <Route path="/colaboradores/:id" element={<RequirePaid feature="colaboradores"><CollaboratorDetail /></RequirePaid>} />
