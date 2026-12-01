@@ -9,3 +9,7 @@ create policy loan_applications_delete on public.loan_applications
     business_id = (select private.current_business_id())
     and (select private.is_owner())
   );
+
+-- La política sola no bastó: el rol authenticated solo tenía SELECT en esta
+-- tabla. Sin el GRANT, el borrado seguía denegado. Aplicado el 2026-12-01.
+grant delete on public.loan_applications to authenticated;
