@@ -88,13 +88,16 @@ export function ActivityLog() {
 
       <div className="divide-y divide-line glass-card">
         {filtered.map((l) => {
-          const hasDiff = l.before_state || l.after_state || l.ip_address || l.device_info
+          const hasBeforeAfter = l.before_state || l.after_state
+        const hasMeta = l.ip_address || l.device_info
+        const hasDiff = hasBeforeAfter || hasMeta
           return (
             <div key={l.id} className={hasDiff ? 'cursor-pointer' : ''} onClick={() => hasDiff && setExpandedId(expandedId === l.id ? null : l.id)}>
               <div className="flex items-center justify-between px-5 py-3">
                 <div>
+                  
                   <p className={`text-sm ${DELETION_ACTIONS.has(l.action) ? 'text-danger font-medium' : 'text-content'}`}>
-                    {ACTION_LABEL[l.action] ?? l.action}{hasDiff && <span className="ml-1.5 text-xs text-primary">(ver antes/después)</span>}
+                    {ACTION_LABEL[l.action] ?? l.action}{hasBeforeAfter ? <span className="ml-1.5 text-xs text-primary">(ver antes/después)</span> : hasMeta ? <span className="ml-1.5 text-xs text-primary">(ver detalle)</span> : null}
                   </p>
                   <p className="text-xs text-content-muted">{l.user_name ?? '—'} · {new Date(l.created_at).toLocaleString('es-DO')}</p>
                 </div>
