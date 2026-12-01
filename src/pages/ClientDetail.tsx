@@ -470,7 +470,15 @@ function EditClientForm({ client, onDone }: { client: ClientRow; onDone: () => v
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const payload: Record<string, unknown> = {
+              const cedula = documentId.trim() || null
+            if (cedula) {
+                      const { data: dup, error: dupError } = await supabase.from('clients')
+                        .select('id').eq('business_id', client.business_id).eq('document_id', cedula)
+                        .is('deleted_at', null).neq('id', client.id).limit(1)
+                      if (dupError) throw dupError
+                      if (dup && dup.length > 0) throw new Error('Esa cédula ya está registrada en otro cliente.')
+            }
+              const payload: Record<string, unknown> = {
         full_name: fullName.trim(), phone: phone.trim() || null, whatsapp: whatsapp.trim() || null,
         address: address.trim() || null, sector: sector.trim() || null, document_id: documentId.trim() || null, notes: notes.trim() || null,
         latitude: location?.lat ?? null, longitude: location?.lng ?? null,
