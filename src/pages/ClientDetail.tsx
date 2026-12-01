@@ -12,6 +12,7 @@ import { LocationCapture } from '@/components/LocationCapture'
 
 type ClientRow = {
   branch_id?: string | null
+    business_id: string
   id: string; full_name: string; phone: string | null; whatsapp: string | null
   address: string | null; sector: string | null; municipality: string | null
   reference_note: string | null; document_id: string | null; notes: string | null; status: string
