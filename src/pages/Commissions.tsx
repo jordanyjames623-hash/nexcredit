@@ -14,6 +14,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 }
 
 type Summary = {
+    period: { from: string; to: string }
   points_by_category: Record<string, number>
   valid_points: number; pending_points: number
   delinquency_percent: number | null; quality_label: string; quality_factor_percent: number
@@ -132,6 +133,7 @@ export function Commissions() {
 
       {s && (
         <>
+                    <p className="text-sm text-content-muted">{shortDate(s.period.from)} — {shortDate(s.period.to)}</p>
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="glass-card p-5 lg:col-span-2">
               <h2 className="mb-3 text-sm font-semibold text-content">Puntos por categoría</h2>
