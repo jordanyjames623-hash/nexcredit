@@ -21,6 +21,8 @@ type PaymentRow = {
 export function Payments() {
   const [openReceipt, setOpenReceipt] = useState<{ data: ReceiptData; clientName: string; loanNumber: number } | null>(null)
   const [q, setQ] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const [loadingReceiptId, setLoadingReceiptId] = useState<string | null>(null)
 
   const todayLocal = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santo_Domingo' })
@@ -89,7 +91,7 @@ export function Payments() {
 
   const list = data ?? []
   const needle = q.trim().toLowerCase()
-  const visibleList = list.filter((p) => !needle || p.client_name.toLowerCase().includes(needle) || String(p.receipt_number).includes(needle))
+  const visibleList = list.filter((p) => (!from || rdDate(p.paid_at) >= from) && (!to || rdDate(p.paid_at) <= to) && (!needle || p.client_name.toLowerCase().includes(needle) || String(p.receipt_number).includes(needle)))
   const todayList = list.filter((p) => p.status === 'active' && rdDate(p.paid_at) === todayLocal)
   const todayTotal = todayList.reduce((sum, p) => sum + Number(p.total_amount), 0)
   const instByPayment = installmentMapQuery.data ?? null
@@ -106,6 +108,25 @@ export function Payments() {
 
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar pago por cliente o recibo…"
         className="w-full rounded-xl bg-[var(--nc-card)] px-4 py-3 text-sm text-[var(--nc-text)] outline-none placeholder:text-[var(--nc-faint)] focus:ring-2 focus:ring-[#2563EB]" />
+
+      <div className="flex items-end gap-2">
+        <label className="flex-1 text-xs text-[var(--nc-muted)]">
+          Desde
+          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)}
+            className="mt-1 w-full rounded-xl bg-[var(--nc-card)] px-4 py-3 text-sm text-[var(--nc-text)] outline-none focus:ring-2 focus:ring-[#2563EB]" />
+        </label>
+        <label className="flex-1 text-xs text-[var(--nc-muted)]">
+          Hasta
+          <input type="date" value={to} onChange={(e) => setTo(e.target.value)}
+            className="mt-1 w-full rounded-xl bg-[var(--nc-card)] px-4 py-3 text-sm text-[var(--nc-text)] outline-none focus:ring-2 focus:ring-[#2563EB]" />
+        </label>
+        {(from || to) && (
+          <button type="button" onClick={() => { setFrom(''); setTo('') }}
+            className="rounded-xl bg-[var(--nc-card)] px-4 py-3 text-sm text-[var(--nc-text)] outline-none focus:ring-2 focus:ring-[#2563EB]">
+            Limpiar
+          </button>
+        )}
+      </div>
 
       <div className="rounded-[22px] bg-gradient-to-br from-[#2563EB] to-[#3B82F6] p-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-white/80">Cobrado hoy</p>
