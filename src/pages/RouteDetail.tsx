@@ -160,7 +160,7 @@ export function RouteDetail() {
   }, [collaboratorsQuery.data, collectorsQuery.data])
 
   if (routeQuery.isLoading) return <p className="text-sm text-content-muted">Cargando…</p>
-  if (routeQuery.error || !routeQuery.data) return <p className="text-sm text-danger">Ruta no encontrada.</p>
+  if (routeQuery.error || !routeQuery.data) return <p className="text-sm text-danger">Ruta no encontra).</p>
   const route = routeQuery.data
   const balance = balanceQuery.data
 
@@ -215,7 +215,7 @@ export function RouteDetail() {
             </button>
           </div>
         )}
-        {mapClients.length > 0 && (
+        {mapClients.length > 0 ? (
           <div className="px-5 pt-4">
             <RouteMap clients={mapClients} />
             {clientsWithoutLocation.length > 0 && (
@@ -224,14 +224,20 @@ export function RouteDetail() {
               </p>
             )}
           </div>
+                  ) : (
+          clientsInRoute.length > 0 && (
+            <p className="px-5 pt-4 text-sm text-content-muted">
+              Sin mapa: ningún cliente de esta ruta tiene ubicación guardada. Agrégala desde la ficha del cliente (Editar → Ubicación).</p>        
+          )                  
         )}
-        {clientsInRoute.length === 0 && <p className="px-5 py-6 text-center text-sm text-content-muted">Sin clientes asignados.</p>}
-        <ul className="divide-y divide-line">
-          {clientsInRoute.map((c) => (
+        ({clientsInRoute.length === 0 && <p className="px-5 py-6 text-center text-sm text-content-muted">Sin clientes asignados.</p>}
+        <ul className="divide-y divide
+          ne">
+                    ){clientsInRoute.map((c) => (
             <li key={c.id} className="flex items-center justify-between px-5 py-3">
-              <Link to={`/clientes/${c.id}`} className="text-sm text-content hover:text-primary">
+              <div className="min-w-0"><Link to={`/clientes/${c.id}`} className="text-sm text-content hover:text-primary">
                 {c.full_name} <span className="text-xs text-content-muted">{c.phone ?? ''}</span>
-              </Link>
+              </Link><p className="text-xs text-content-muted">{c.address ?? 'Sin dirección'}{c.latitude === null || c.longitude === null ? ' · Sin ubicación' : ''}</p></div>
               {canManage && (
                 <button onClick={() => removeClient.mutate(c.id)} className="text-xs text-danger hover:underline">Quitar</button>
               )}
