@@ -112,3 +112,23 @@ begin
   execute def;
 end
 $do$;
+
+-- Corrección 2026-12-01 19:12 AST (aplicada en producción y verificada por
+-- SELECT de pg_get_functiondef): en register_payment el Después usaba
+-- v_changed, que guarda los valores ANTERIORES de las cuotas que cambiaron,
+-- así que la cuota pagada se veía todavía como "pending" en el Después.
+-- Ahora el Después usa una foto actual de las cuotas (subconsulta sobre
+-- public.loan_installments). El Antes sigue usando v_before.
+
+do $do$
+declare
+  def text;
+  pat text := $re$'installments', v_changed\)\);$re$;
+  rep text := $rep$'installments', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'principal_due', x.principal_due, 'interest_due', x.interest_due, 'late_fee_due', x.late_fee_due, 'principal_paid', x.principal_paid, 'interest_paid', x.interest_paid, 'late_fee_paid', x.late_fee_paid, 'status', x.status)), '[]'::jsonb) from public.loan_installments x where x.loan_id = p_loan_id)));$rep$;
+begin
+  select pg_get_functiondef(oid) into def from pg_proc where proname = 'register_payment' and pronamespace = 'public'::regnamespace;
+  if not (def ~ pat) then raise exception 'register_payment: after-installments pattern not found'; end if;
+  def := regexp_replace(def, pat, rep);
+  execute def;
+end
+$do$;
