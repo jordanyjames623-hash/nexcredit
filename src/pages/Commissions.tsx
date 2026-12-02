@@ -102,7 +102,7 @@ export function Commissions() {
 
   const alreadyClosed = Boolean(s && periodsQuery.data?.some((p) => p.period_start === s.period.from && p.period_end === s.period.to))
 
-    useEffect() => { setCloseMsg(null); setCloseError(null)}, [period, viewingId])
+    useEffect(() => { setCloseMsg(null); setCloseError(null) }, [period, viewingId])
   const nextLevel = levels?.find((l) => s && l.min_points > s.valid_points)
   const pointsToNext = nextLevel && s ? Math.ceil(nextLevel.min_points - s.valid_points) : null
 
