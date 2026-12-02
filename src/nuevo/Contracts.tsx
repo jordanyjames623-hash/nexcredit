@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
 import { money0 } from './lib'
 import { GreetingHeader } from './GreetingHeader'
-import { getFileExtension, isAllowedUpload } from '@/lib/fileValidation'
+import { getFileExtension, isAllowedUpload, isAllowedUploadAsync } from '@/lib/fileValidation'
 
 // Contratos: crear (legal o informal, con el texto generado en pantalla antes de
 // guardar), lista con su estado, subida del firmado (PDF o foto) y vista del
@@ -190,7 +190,7 @@ export function Contracts() {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file || !business?.id) return
-    if (!isAllowedUpload(file, ['pdf', 'png', 'jpg', 'jpeg', 'webp'], ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'])) {
+    if (!(await isAllowedUploadAsync(file, ['pdf', 'png', 'jpg', 'jpeg', 'webp'], ['application/pdf', 'image/png', 'image/jpeg', 'image/webp']))) {
       setActionError('Solo se permiten archivos PDF, PNG, JPG o WEBP.')
       return
     }
@@ -213,7 +213,7 @@ export function Contracts() {
     if (!c.signed_file_path) return
     const { data, error } = await supabase.storage.from('contratos').createSignedUrl(c.signed_file_path, 3600)
     if (error || !data) { setActionError('No se pudo abrir el firmado: ' + (error?.message ?? '')); return }
-    window.open(data.signedUrl, '_blank')
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
   }
 
   async function deleteContract(c: ContractRow) {
