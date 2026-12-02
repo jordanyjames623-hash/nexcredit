@@ -492,11 +492,12 @@ function EditClientForm({ client, onDone }: { client: ClientRow; onDone: () => v
       }
       // Solo el propietario del plan Business toca la sucursal; sus préstamos la siguen.
       if (canEditBranch) payload.branch_id = branchId || null
-      const { error } = await supabase.from('clients').update(payload).eq('id', client.id)
+      const { data, error } = await supabase.from('clients').update(payload).eq('id', client.id).select('id')
       if (error) throw error
+      if (!data || data.length === 0) throw new Error('Tu rol es de solo lectura.')
     },
     onSuccess: onDone,
-    onError: (e: any) => setError(e.message ?? 'No se pudo guardar.')
+    onError: (e: any) => setError(e.message?.includes('row-level security policy') ? 'Tu rol es de solo lectura.' : (e.message ?? 'No se pudo guardar.'))
   })
 
   function handleSubmit(e: FormEvent) {
