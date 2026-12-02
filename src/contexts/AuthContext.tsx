@@ -20,7 +20,7 @@ export type Business = {
 }
 
 export type DashboardWidgets = { order?: string[]; hidden?: string[] }
-export type Profile = { id: string; full_name: string; phone: string | null; theme: 'light' | 'dark' | 'system'; is_platform_admin?: boolean; dashboard_widgets?: DashboardWidgets | null }
+export type Profile = { id: string; full_name: string; phone: string | null; theme: 'light' | 'dark' | 'system'; is_platform_admin?: boolean; dashboard_widgets?: DashboardWidgets | null; terms_accepted_at?: string | null; terms_version?: string | null }
 
 type AuthState = {
   session: Session | null
@@ -74,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function loadProfile(userId: string) {
-    const { data, error } = await supabase.from('profiles').select('id, full_name, phone, theme, is_platform_admin, dashboard_widgets').eq('id', userId).maybeSingle()
+    const { data, error } = await supabase.from('profiles').select('id, full_name, phone, theme, is_platform_admin, dashboard_widgets, terms_accepted_at, terms_version').eq('id', userId).maybeSingle()
     if (!error) setProfile((data as Profile) ?? null)
   }
 
