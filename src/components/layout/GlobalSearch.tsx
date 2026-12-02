@@ -54,7 +54,8 @@ export function GlobalSearch({ pages, autoFocus, onDone }: { pages: NavItem[]; a
     queryFn: async () => {
       // Se quitan los caracteres con significado especial del filtro para que el texto se busque tal cual.
       const safe = q.replace(/[%,()*\\]/g, ' ').trim()
-      const numeric = /^\d+$/.test(safe) ? Number(safe) : null
+      const numericText = safe.replace(/^pr-/i, '')
+      const numeric = /^\d+$/.test(numericText) ? Number(numericText) : null
       const [clientsRes, loansRes] = await Promise.all([
         supabase.from('clients').select('id, full_name, phone').is('deleted_at', null)
           .or(`full_name.ilike.%${safe}%,phone.ilike.%${safe}%`).order('full_name').limit(5),
