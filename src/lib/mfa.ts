@@ -18,6 +18,13 @@ export async function startTotpEnroll(): Promise<TotpEnrollment> {
   // Cada intento usa un nombre distinto: GoTrue rechaza inscribir otro factor con el mismo
   // friendly_name, y el intento anterior queda sin verificar con el nombre vacio, lo que
   // bloqueaba todos los reintentos con 422. Con nombre unico el reintento siempre funciona.
+  // SEC-NEW-11: borrar primero los factores sin verificar que quedaron de intentos
+  // anteriores; si no, al décimo intento el propietario queda bloqueado con error 422.
+  const { data: factors } = await supabase.auth.mfa.listFactors()
+  const unverified = (factors?.totp ?? []).filter((f) => f.status === 'unverified')
+  for (const f of unverified) {
+    try { await supabase.auth.mfa.unenroll({ factorId: f.id }) } catch { /* sigue igual */ }
+  }
   const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Capitalia-' + Date.now() })
   if (error || !data?.totp) throw new Error('No se pudo generar el código. ' + (error?.message ?? 'Intenta de nuevo.'))
   return { factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret, uri: data.totp.uri }
