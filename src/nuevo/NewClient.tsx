@@ -44,7 +44,7 @@ if (saving) return
       location_captured_at: location ? new Date().toISOString() : null
     })
     setSaving(false)
-    if (error) { setMsg('No se pudo crear el cliente: ' + error.message); return }
+    if (error) { setMsg(error.message.includes('row-level security policy') ? 'Tu rol es de solo lectura.' : 'No se pudo crear el cliente: ' + error.message); return }
     toast.success('Cliente creado.')
     navigate('/clientes', { replace: true })
   }
