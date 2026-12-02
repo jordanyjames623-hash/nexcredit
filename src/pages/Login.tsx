@@ -31,6 +31,7 @@ export function Login() {
       .from('business_members')
       .select('role')
       .eq('user_id', userId)
+      .eq('is_active', true)
       .maybeSingle()
 
     if (memberError || !member) {
