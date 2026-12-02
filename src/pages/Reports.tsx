@@ -161,7 +161,21 @@ export function Reports() {
   const s = summaryQuery.data
   const p = portfolioQuery.data
 
-  function exportReport(format: 'csv' | 'xlsx' | 'pdf') {
+  async function logExport(format: 'csv' | 'xlsx' | 'pdf') {
+    try {
+      const { error } = await supabase.rpc('log_report_export', {
+        p_format: format,
+        p_tab: TAB_LABEL[tab],
+        p_period_from: p.period.from,
+        p_period_to: p.period.to,
+      })
+      if (error) console.warn('No se pudo registrar la exportación en el historial.', error.message)
+    } catch {
+      console.warn('No se pudo registrar la exportación en el historial.')
+    }
+  }
+
+  async function exportReport(format: 'csv' | 'xlsx' | 'pdf') {
     if (!s || !p) return
     const rows: Record<string, unknown>[] = [
       { seccion: 'Resumen', concepto: 'Capital colocado', monto: s.capital.colocado },
@@ -187,10 +201,11 @@ export function Reports() {
         title: `Reporte de ${TAB_LABEL[tab]}`,
         period: `${p.period.from} — ${p.period.to}`,
       }, rows)
+      await logExport('pdf')
       return
     }
-    if (format === 'xlsx') downloadXlsx(`${baseName}.xlsx`, rows)
-    else downloadCsv(`${baseName}.csv`, rows)
+    if (format === 'xlsx') { downloadXlsx(`${baseName}.xlsx`, rows); await logExport('xlsx') }
+    else { downloadCsv(`${baseName}.csv`, rows); await logExport('csv') }
   }
 
 const donutData = s ? [
