@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Stepper, type Step } from '@/components/ui/Stepper'
 import { FormSection } from '@/components/ui/FormSection'
 import { RiskProfile } from '@/pages/ClientDetail'
-import { getFileExtension, isAllowedUpload } from '@/lib/fileValidation'
+import { getFileExtension, isAllowedUpload, isAllowedUploadAsync } from '@/lib/fileValidation'
 
 type ScheduleRow = { number: number; due_date: string; principal_due: number; interest_due: number }
 
@@ -248,7 +248,7 @@ export function NewLoan() {
 
   useEffect(() => { document.getElementById('loan-step-heading')?.focus() }, [step])
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
     if (!isLast) {
@@ -258,7 +258,7 @@ export function NewLoan() {
     }
     if (!clientId) { setError('Selecciona un cliente.'); setStep(0); return }
     if (hasCollateral && collateralPhoto) {
-      if (!isAllowedUpload(collateralPhoto, ['png', 'jpg', 'jpeg', 'webp'], ['image/png', 'image/jpeg', 'image/webp'])) { setError('La foto de la garantía debe ser PNG, JPG o WEBP.'); return }
+      if (!(await isAllowedUploadAsync(collateralPhoto, ['png', 'jpg', 'jpeg', 'webp'], ['image/png', 'image/jpeg', 'image/webp']))) { setError('La foto de la garantía debe ser PNG, JPG o WEBP.'); return }
       if (collateralPhoto.size > 5 * 1024 * 1024) { setError('La foto de la garantía no puede pesar más de 5 MB.'); return }
     }
     createLoan.mutate()
