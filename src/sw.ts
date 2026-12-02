@@ -27,11 +27,33 @@ registerRoute(
     cacheName: 'capitalia-reads',
     networkTimeoutSeconds: 4,
     plugins: [
+      {
+        cacheKeyWillBeUsed: async ({ request }: { request: Request }) => {
+          const url = new URL(request.url)
+          url.searchParams.set('__u', cacheUserKey(request))
+          return url.href
+        }
+      },
       new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 }),
       new CacheableResponsePlugin({ statuses: [0, 200] })
     ]
   })
 )
+
+function cacheUserKey(request: Request): string {
+  const auth = request.headers.get('authorization') ?? ''
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
+  const parts = token.split('.')
+  if (parts.length === 3) {
+    try {
+      const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: unknown }
+      if (typeof payload.sub === 'string' && payload.sub) return payload.sub
+    } catch { /* cae al hash */ }
+  }
+  let hash = 0
+  for (let i = 0; i < token.length; i++) { hash = ((hash << 5) - hash + token.charCodeAt(i)) | 0 }
+  return 'h' + Math.abs(hash).toString(36)
+}
 
 type PushPayload = { title?: string; body?: string; url?: string }
 
@@ -55,7 +77,9 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const url = (event.notification.data as { url?: string } | undefined)?.url ?? '/'
-  const target = new URL(url, self.location.origin).href
+  const targetUrl = new URL(url, self.location.origin)
+  if (targetUrl.origin !== self.location.origin) return
+  const target = targetUrl.href
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       const existing = clientList.find((c) => c.url.startsWith(self.location.origin))
