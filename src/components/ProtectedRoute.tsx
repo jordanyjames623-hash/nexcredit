@@ -6,13 +6,14 @@ import { MfaEnroll } from './MfaEnroll'
 import { BrandMark } from '@/components/layout/BrandMark'
 import { supabase } from '@/lib/supabase'
 import { MfaChallenge } from './MfaChallenge'
-
 import { ConsentGate } from './ConsentGate'
+
 export function ProtectedRoute() {
   const { session, loading, isOwner, membership, profile, signOut, refreshProfile, refreshMembership } = useAuth()
   // SEC-007: el propietario sin factor TOTP verificado no entra a la app: ve solo la
   // inscripción. Los colaboradores no pasan por aquí (isOwner false).
-  const [mfaState, setMfaState] = useState<'checking' | 'ok' | 'setup' | 'challenge'>('checking')
+  const [mfaState, setMfaState] = useState<'checking' | 'ok' | 'challenge'>('checking')
+  const [hasFactor, setHasFactor] = useState<boolean | null>(null)
   const [challengeFactorId, setChallengeFactorId] = useState<string | null>(null)
   const [mfaNonce, setMfaNonce] = useState(0)
   const [noAccess, setNoAccess] = useState(false)
@@ -22,15 +23,17 @@ export function ProtectedRoute() {
     return () => window.clearTimeout(t)
   }, [session, membership])
 
+  // SEC-NEW-01: el chequeo de MFA depende solo de la sesión. Con la guarda AAL2 en el
+  // servidor, una sesión aal1 no carga membresía; esperar por ella dejaría el reto sin salir.
   useEffect(() => {
-    if (loading || !session || !membership) return
-    if (!isOwner) { setMfaState('ok'); return }
+    if (loading || !session) return
     let alive = true
     setMfaState('checking')
     void (async () => {
       const factorId = await getVerifiedTotpFactorId()
       if (!alive) return
-      if (!factorId) { setMfaState('setup'); return }
+      setHasFactor(factorId !== null)
+      if (!factorId) { setMfaState('ok'); return }
       const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
       if (!alive) return
       if (aal?.currentLevel === 'aal2') { setMfaState('ok'); return }
@@ -38,7 +41,7 @@ export function ProtectedRoute() {
       setMfaState('challenge')
     })()
     return () => { alive = false }
-  }, [loading, session, membership, isOwner, mfaNonce])
+  }, [loading, session, mfaNonce])
 
   if (loading) {
     return (
@@ -49,6 +52,31 @@ export function ProtectedRoute() {
   }
 
   if (!session) return <Navigate to="/entrar" replace />
+
+  if (mfaState === 'checking') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-navy text-on-navy">
+        <p className="text-sm">Cargando…</p>
+      </div>
+    )
+  }
+
+  if (mfaState === 'challenge' && challengeFactorId) {
+    return (
+      <div className="flex min-h-screen items-center justify-center auth-bg px-4">
+        <div className="w-full max-w-sm">
+          <div className="mb-6"><BrandMark size={44} /></div>
+          <h1 className="t-h2 mb-1 text-on-navy">NEXCREDIT</h1>
+          <p className="mb-8 text-sm text-on-navy/60">Verificación en dos pasos.</p>
+          <MfaChallenge
+            factorId={challengeFactorId}
+            onVerified={() => { void refreshMembership(); setMfaNonce((n) => n + 1) }}
+            onCancel={async () => { await signOut(); setChallengeFactorId(null) }}
+          />
+        </div>
+      </div>
+    )
+  }
 
   // La membresía todavía se está resolviendo (tras entrar, llega justo después de la sesión).
   // Login ya garantiza que la fila existe, así que esperar aquí no deja a nadie atascado.
@@ -74,15 +102,7 @@ export function ProtectedRoute() {
     )
   }
 
-  if (mfaState === 'checking') {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-navy text-on-navy">
-        <p className="text-sm">Cargando…</p>
-      </div>
-    )
-  }
-
-  if (mfaState === 'setup') {
+  if (isOwner && hasFactor === false) {
     return (
       <div className="flex min-h-screen items-center justify-center auth-bg px-4">
         <div className="w-full max-w-sm">
@@ -100,27 +120,10 @@ export function ProtectedRoute() {
     )
   }
 
-  if (mfaState === 'challenge' && challengeFactorId) {
-    return (
-      <div className="flex min-h-screen items-center justify-center auth-bg px-4">
-        <div className="w-full max-w-sm">
-          <div className="mb-6"><BrandMark size={44} /></div>
-          <h1 className="t-h2 mb-1 text-on-navy">NEXCREDIT</h1>
-          <p className="mb-8 text-sm text-on-navy/60">Verificación en dos pasos.</p>
-          <MfaChallenge
-            factorId={challengeFactorId}
-            onVerified={() => { void refreshMembership(); setMfaNonce((n) => n + 1) }}
-            onCancel={async () => { await signOut(); setChallengeFactorId(null) }}
-          />
-        </div>
-      </div>
-    )
-  }
-
   // Consentimiento de términos y privacidad: si el perfil existe y nunca aceptó,
   // no entra a la app sin aceptar. Cubre Google y usuarios actuales.
   if (profile && !profile.terms_accepted_at) {
-      return <ConsentGate onAccepted={() => void refreshProfile()} />
+    return <ConsentGate onAccepted={() => void refreshProfile()} />
   }
   return <Outlet />
 }
