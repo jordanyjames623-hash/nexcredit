@@ -11,7 +11,7 @@ import { money, shortDate } from '@/lib/format'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useAuth } from '@/contexts/AuthContext'
 import { Receipt, type ReceiptData } from '@/components/Receipt'
-import { getFileExtension, isAllowedUpload } from '@/lib/fileValidation'
+import { getFileExtension, isAllowedUpload, isAllowedUploadAsync } from '@/lib/fileValidation'
 
 type LoanRow = {
   id: string; client_id: string; loan_number: number; status: string; loan_type: string
@@ -505,7 +505,7 @@ function CollateralEditor({ loan, onSaved }: { loan: LoanRow; onSaved: () => voi
     e.target.value = ''
     if (!file) return
     if (file.size > 5 * 1024 * 1024) { setError('La imagen no puede pesar más de 5 MB.'); return }
-    if (!isAllowedUpload(file, ['png', 'jpg', 'jpeg', 'webp'], ['image/png', 'image/jpeg', 'image/webp'])) { setError('La foto de la garantía debe ser PNG, JPG o WEBP.'); return }
+    if (!(await isAllowedUploadAsync(file, ['png', 'jpg', 'jpeg', 'webp'], ['image/png', 'image/jpeg', 'image/webp']))) { setError('La foto de la garantía debe ser PNG, JPG o WEBP.'); return }
     setError(null); setUploading(true)
     const ext = getFileExtension(file.name) || 'jpg'
     const path = `${loan.id}/${Date.now()}.${ext}`
