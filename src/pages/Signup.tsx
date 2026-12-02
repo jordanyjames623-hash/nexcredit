@@ -14,10 +14,15 @@ export function Signup() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [resent, setResent] = useState(false)
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
+    if (!acceptedTerms) {
+      setError('Debes aceptar los términos de servicio y la política de privacidad para crear tu cuenta.')
+      return
+    }
     if (password.length < 8) {
       setError('La contraseña debe tener al menos 8 caracteres.')
       return
@@ -58,6 +63,9 @@ export function Signup() {
       setError('El código no es válido o ya venció. Revisa que lo hayas copiado bien, o pide uno nuevo.')
       return
     }
+    // Registra el consentimiento aceptado en el checkbox. Si falla, la pantalla
+    // de consentimiento lo recoge al entrar (no bloquea el registro).
+    try { await supabase.rpc('record_terms_acceptance', { p_version: '1.0' }) } catch { /* lo recoge ConsentGate */ }
     navigate('/', { replace: true })
   }
 
@@ -110,6 +118,15 @@ export function Signup() {
                 <input id="password" type="password" required autoComplete="new-password" minLength={8}
                   className="field-input" value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
+              <label className="flex items-start gap-2 text-sm text-content-muted">
+              <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-1" />
+              <span>
+              Acepto los{' '}
+                <Link to="/terminos" target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">términos de servicio</Link>
+                {' '}y la{' '}
+                <Link to="/privacidad" target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">política de privacidad</Link>.
+              </span>
+              </label>
               <button type="submit" disabled={busy} className="btn-solid w-full">
                 {busy ? 'Creando…' : 'Crear cuenta'}
               </button>
