@@ -156,7 +156,7 @@ function NewExpenseForm({ onDone }: { onDone: () => void }) {
       if (error) throw error
     },
     onSuccess: () => { toast.success('Gasto registrado'); onDone() },
-    onError: (e: any) => setError(e.message ?? 'No se pudo guardar el gasto.')
+    onError: (e: any) => setError(e.message?.includes('row-level security policy') ? 'Tu rol es de solo lectura.' : (e.message ?? 'No se pudo guardar el gasto.'))
   })
 
   function handleSubmit(e: FormEvent) {
