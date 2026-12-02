@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { Award, TrendingUp, Lock } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -35,6 +35,7 @@ export function Commissions() {
   const [period, setPeriod] = useState('month')
   const [selected, setSelected] = useState<string>(session?.user.id ?? '')
   const [closeError, setCloseError] = useState<string | null>(null)
+  const [closeMsg, setCloseMsg] = useState<string | null>(null)
 
   const { data: collaborators } = useQuery({
     queryKey: ['collaborators-for-commissions'],
@@ -85,8 +86,8 @@ export function Commissions() {
       const { error } = await supabase.rpc('close_commission_period', { p_collaborator: viewingId, p_period: period })
       if (error) throw error
     },
-    onSuccess: () => { setCloseError(null); qc.invalidateQueries({ queryKey: ['commission_periods', viewingId] }) },
-    onError: (e: any) => setCloseError(e.message ?? 'No se pudo cerrar el período.')
+    onSuccess: () => { setCloseMsg('Período cerrado.'); setCloseError(null); qc.invalidateQueries({ queryKey: ['commission_periods', viewingId] }) },
+    onError: (e: any) => { setCloseMsg(null); setCloseError(e.message ?? 'No se pudo cerrar el período.') }
   })
 
   const addAdjustment = useMutation({
@@ -98,6 +99,10 @@ export function Commissions() {
   })
 
   const s = summaryQuery.data
+
+  const alreadyClosed = Boolean(s && periodsQuery.data?.some((p) => p.period_start === s.period.from && p.period_end === s.period.to))
+
+    useEffect() => { setCloseMsg(null); setCloseError(null)}, [period, viewingId])
   const nextLevel = levels?.find((l) => s && l.min_points > s.valid_points)
   const pointsToNext = nextLevel && s ? Math.ceil(nextLevel.min_points - s.valid_points) : null
 
@@ -194,10 +199,11 @@ export function Commissions() {
             {isOwner && (
               <div className="mt-4 border-t border-line pt-4">
                 {closeError && <p className="mb-2 text-sm text-danger">{closeError}</p>}
-                <button onClick={() => closePeriod.mutate()} disabled={closePeriod.isPending} className="btn-secondary">
+                {closeMsg && <p className="mb-2 text-sm text-success-text">{closeMsg}</p>}
+                <button onClick={() => closePeriod.mutate()} disabled={closePeriod.isPending || alreadyClosed} className="btn-secondary">
                   <Lock size={14} className="mr-1.5" /> {closePeriod.isPending ? 'Cerrando…' : 'Cerrar este período'}
                 </button>
-                <p className="mt-1.5 text-xs text-content-muted">Congela estos números. No se puede cerrar el mismo período dos veces.</p>
+                <p className="mt-1.5 text-xs text-content-muted">{alreadyClosed ? `Este período ya está cerrado (${shortDate(s.period.from)} — ${shortDate(s.period.to)}).` : 'Congela estos números. No se puede cerrar el mismo período dos veces.'}</p>
               </div>
             )}
           </div>
