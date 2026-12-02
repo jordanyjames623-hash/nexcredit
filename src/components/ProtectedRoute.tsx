@@ -5,8 +5,9 @@ import { getVerifiedTotpFactorId } from '@/lib/mfa'
 import { MfaEnroll } from './MfaEnroll'
 import { BrandMark } from '@/components/layout/BrandMark'
 
+import { ConsentGate } from './ConsentGate'
 export function ProtectedRoute() {
-  const { session, loading, isOwner, membership, signOut } = useAuth()
+  const { session, loading, isOwner, membership, profile, signOut, refreshProfile } = useAuth()
   // SEC-007: el propietario sin factor TOTP verificado no entra a la app: ve solo la
   // inscripción. Los colaboradores no pasan por aquí (isOwner false).
   const [mfaState, setMfaState] = useState<'checking' | 'ok' | 'setup'>('checking')
@@ -68,5 +69,10 @@ export function ProtectedRoute() {
     )
   }
 
+  // Consentimiento de términos y privacidad: si el perfil existe y nunca aceptó,
+  // no entra a la app sin aceptar. Cubre Google y usuarios actuales.
+  if (profile && !profile.terms_accepted_at) {
+      return <ConsentGate onAccepted={() => void refreshProfile()} />
+  }
   return <Outlet />
 }
