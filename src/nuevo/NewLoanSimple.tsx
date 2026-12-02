@@ -10,7 +10,7 @@ import { UpgradeToProModal, parsePlanLimitError } from '@/components/UpgradeToPr
 import { RiskProfile } from '@/pages/ClientDetail'
 import { shortDate } from '@/lib/format'
 import { money0, freqStep, FREQ_LABEL } from './lib'
-import { getFileExtension, isAllowedUpload } from '@/lib/fileValidation'
+import { getFileExtension, isAllowedUpload, isAllowedUploadAsync } from '@/lib/fileValidation'
 
 // Nuevo prestamo con TODAS las opciones viejas, en 4 pasos con el aspecto actual (como el
 // asistente viejo): 1 Cliente, 2 Prestamo (+ mora), 3 Evaluacion (+ garantia), 4 Resumen.
@@ -287,7 +287,7 @@ export function NewLoanSimple() {
     if (!firstPaymentTouched && v) setFirstPaymentDate(freqStep(v, frequency))
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
     if (!clientId) { setError('Selecciona un cliente.'); return }
@@ -297,7 +297,7 @@ export function NewLoanSimple() {
     if (isCapital && (!termInstallments || Number(termInstallments) < 1)) { setError('Escribe el número de cuotas.'); return }
     if (!firstPaymentDate) { setError('Elige la fecha del primer pago.'); return }
     if (hasCollateral && collateralPhoto) {
-  if (!isAllowedUpload(collateralPhoto, ['png', 'jpg', 'jpeg', 'webp'], ['image/png', 'image/jpeg', 'image/webp'])) { setError('La foto de la garantía debe ser PNG, JPG o WEBP.'); return }
+  if (!(await isAllowedUploadAsync(collateralPhoto, ['png', 'jpg', 'jpeg', 'webp'], ['image/png', 'image/jpeg', 'image/webp']))) { setError('La foto de la garantía debe ser PNG, JPG o WEBP.'); return }
       if (collateralPhoto.size > 5 * 1024 * 1024) { setError('La foto de la garantía no puede pesar más de 5 MB.'); return }
     }
     createLoan.mutate()
