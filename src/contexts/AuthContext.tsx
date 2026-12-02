@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { setPaymentQueueIdentity } from '@/lib/paymentQueue'
+import { queryClient } from '@/lib/queryClient'
 
 type Membership = {
   business_id: string
@@ -62,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .from('business_members')
       .select('business_id, role, is_active, permissions')
       .eq('user_id', userId)
+      .eq('is_active', true)
       .maybeSingle()
     if (!error) setMembership((data as Membership) ?? null)
   }
@@ -134,6 +136,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // métricas del día guardadas, para que el siguiente usuario no vea datos del anterior.
   // NO se borra capitalia_payment_queue: son pagos pendientes (decisión JC, Tanda 2).
   async function clearLocalSessionData() {
+    // SEC-NEW-07: borrar también la caché en memoria de React Query; si no, el
+    // siguiente usuario que entre en esta pestaña vería datos del anterior.
+    queryClient.clear()
     try {
       if (typeof caches !== 'undefined') {
         const names = await caches.keys()
