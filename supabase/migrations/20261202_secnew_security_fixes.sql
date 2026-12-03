@@ -296,3 +296,79 @@ begin
   return jsonb_build_object('ok', true);
 end
 $function$;
+
+-- ---------- (f) SEC-NEW-10: export_business_backup sin secretos ----------
+-- f1: la llave nextex_key no sale en el respaldo.
+do $$
+declare
+  v_def text;
+  v_anchor text := '''business'', (select to_jsonb(b) from public.businesses b where b.id = v_biz),';
+  v_count int;
+begin
+  select pg_get_functiondef(oid) into v_def from pg_proc
+    where proname = 'export_business_backup' and pronamespace = 'public'::regnamespace;
+  if v_def is null then raise exception 'export_business_backup no existe'; end if;
+  if position('nextex_key' in v_def) > 0 and position('(to_jsonb(b) - ''nextex_key'')' in v_def) > 0 then
+    raise notice 'SEC-NEW-10 negocio: ya aplicado, se salta';
+    return;
+  end if;
+  select count(*) into v_count from (select 1 from regexp_matches(v_def, regexp_replace(v_anchor, '([.\^$*+?()\[\]{}|\\])', '\\\1', 'g'), 'g')) s;
+  if v_count <> 1 then raise exception 'ancla negocio no aparece exactamente 1 vez en export_business_backup: %', v_count; end if;
+  execute replace(v_def, v_anchor, '''business'', (select (to_jsonb(b) - ''nextex_key'') from public.businesses b where b.id = v_biz),');
+end $$;
+
+-- f2: los hashes y contadores del portal no salen en el respaldo de clientes.
+do $$
+declare
+  v_def text;
+  v_anchor text := '''clients'', coalesce((select jsonb_agg(to_jsonb(c)) from public.clients c where c.business_id = v_biz), ''[]''::jsonb),';
+  v_count int;
+begin
+  select pg_get_functiondef(oid) into v_def from pg_proc
+    where proname = 'export_business_backup' and pronamespace = 'public'::regnamespace;
+  if v_def is null then raise exception 'export_business_backup no existe'; end if;
+  if position('portal_pin_hash' in v_def) > 0 then
+    raise notice 'SEC-NEW-10 clientes: ya aplicado, se salta';
+    return;
+  end if;
+  select count(*) into v_count from (select 1 from regexp_matches(v_def, regexp_replace(v_anchor, '([.\^$*+?()\[\]{}|\\])', '\\\1', 'g'), 'g')) s;
+  if v_count <> 1 then raise exception 'ancla clientes no aparece exactamente 1 vez en export_business_backup: %', v_count; end if;
+  execute replace(v_def, v_anchor, '''clients'', coalesce((select jsonb_agg((to_jsonb(c) - ''portal_pin_hash'' - ''portal_pin_set_at'' - ''portal_pin_failed_attempts'' - ''portal_pin_locked_until'' - ''portal_pin_lockout_count'' - ''portal_unlock_code_hash'' - ''portal_unlock_code_expires_at'' - ''portal_unlock_attempts'' - ''portal_unlock_requested_at'')) from public.clients c where c.business_id = v_biz), ''[]''::jsonb),');
+end $$;
+
+-- ---------- (g) SEC-NEW-08/10: límite por IP para portal-unlock (5 por 15 min) ----------
+create table if not exists public.portal_unlock_ip_limits (
+  ip text primary key,
+  window_start timestamptz not null default now(),
+  hits int not null default 1
+);
+alter table public.portal_unlock_ip_limits enable row level security;
+revoke all on public.portal_unlock_ip_limits from public;
+create or replace function public.check_portal_unlock_ip_limit(p_ip text, p_limit integer default 5, p_window_seconds integer default 900)
+ returns boolean
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+ declare
+ v_now timestamptz := now();
+ v_hits int;
+ begin
+ insert into public.portal_unlock_ip_limits as t (ip, window_start, hits)
+ values (p_ip, v_now, 1)
+ on conflict (ip) do update set
+ window_start = case when t.window_start + make_interval(secs => p_window_seconds) <= v_now then v_now else t.window_start end,
+ hits = case when t.window_start + make_interval(secs => p_window_seconds) <= v_now then 1 else t.hits + 1 end
+ returning hits into v_hits;
+ return v_hits <= p_limit;
+ end;
+$function$;
+revoke all on function public.check_portal_unlock_ip_limit(text, integer, integer) from public;
+grant execute on function public.check_portal_unlock_ip_limit(text, integer, integer) to service_role;
+
+-- ---------- (h) SEC-NEW-13: tipos MIME y tamaño máximo por bucket ----------
+-- Los UPDATE sobre un bucket que no exista no tocan ninguna fila (no-op seguro).
+update storage.buckets set allowed_mime_types = array['image/png','image/jpeg','image/webp'], file_size_limit = 5242880 where id = 'logos';
+update storage.buckets set allowed_mime_types = array['application/pdf','image/png','image/jpeg','image/webp'], file_size_limit = 10485760 where id = 'contratos';
+update storage.buckets set allowed_mime_types = array['image/png','image/jpeg','image/webp'], file_size_limit = 5242880 where id = 'collateral';
+update storage.buckets set allowed_mime_types = array['application/json'], file_size_limit = 52428800 where id = 'backups';
