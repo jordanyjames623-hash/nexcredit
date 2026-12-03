@@ -11,13 +11,15 @@
 //    con la contraseña vieja.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+const ALLOWED_ORIGINS = ['https://capitalia-beta.vercel.app', 'http://localhost:5173']
+function corsHeaders(origin: string | null): Record<string, string> {
+  const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+  return {
+      'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  }
 }
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 
 const validPermissions = new Set([
   'routes.view', 'routes.view_all', 'routes.manage',
@@ -55,9 +57,12 @@ function jwtAal(token: string): string | null {
   }
 }
 Deno.serve(async (req) => {
+  const headers = corsHeaders(req.headers.get('origin'))
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
+    return new Response('ok', { headers })
   }
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
   const token = getBearer(req)
   if (!token) return json({ error: 'Falta token' }, 401)
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
@@ -90,6 +95,8 @@ Deno.serve(async (req) => {
   } catch {
     body = {}
   }
+  const action = body.action as string | undefined
+  if (action === 'create' || action === 'reset_password') {
   const callerPassword = body.password
   if (!callerPassword || typeof callerPassword !== 'string') {
     return json({ error: 'Falta confirmar tu contraseña actual' }, 400)
@@ -97,8 +104,9 @@ Deno.serve(async (req) => {
   const verifier = createClient(supabaseUrl, anonKey || serviceKey, { auth: { persistSession: false } })
   const { error: reauthErr } = await verifier.auth.signInWithPassword({ email: user.email, password: callerPassword })
   if (reauthErr) return json({ error: 'Tu contraseña actual no es correcta' }, 401)
+    await verifier.auth.signOut({ scope: 'local' }).catch(() => {})
+  }
 
-  const action = body.action as string | undefined
   if (action === 'create') {
     const { email, full_name, permissions, new_password } = body as {
       email: string; full_name?: string; permissions?: unknown; new_password?: string
@@ -131,7 +139,7 @@ Deno.serve(async (req) => {
       user_metadata: { full_name: full_name ?? '' },
       app_metadata: { invited_business_id: businessId, invited_by: user.id, permissions: clean },
     })
-    if (error) return json({ error: error.message }, 400)
+    if (error) return json({ error: 'No se pudo crear el colaborador' }, 400)
     return json({ id: created.user?.id, email: created.user?.email })
   }
   if (action === 'reset_password') {
@@ -149,10 +157,20 @@ Deno.serve(async (req) => {
     if (!user_id || typeof user_id !== 'string') {
       return json({ error: 'Colaborador no encontrado' }, 404)
     }
-    const { error } = await admin.auth.admin.updateUserById(user_id, { password: new_password })
-    if (error) return json({ error: error.message }, 400)
+  const { error } = await admin.auth.admin.updateUserById(user_id, { password: new_password })
+    if (error) return json({ error: 'No se pudo restablecer la contraseña' }, 400)
     // Cerrar cualquier sesión que el colaborador tuviera abierta — una contraseña
     // nueva no debe convivir con una sesión vieja ya iniciada con la anterior.
+    await admin.auth.admin.signOut(user_id, 'global').catch(() => {})
+    return json({ ok: true })
+      
+  }
+  if (action === 'revoke_sessions') {
+      const { user_id } = body
+    if (!user_id || typeof user_id !== 'string') return json({ error: 'Colaborador no encontrado' }, 404)
+    const { data: target } = await admin.from('business_members').select('business_id, role, created_by').eq('user_id', user_id).maybeSingle()
+    if (!target || target.business_id !== businessId || target.role !== 'collaborator') return json({ error: 'Colaborador no encontrado' }, 404)
+    if (isManager && target.created_by !== user.id) return json({ error: 'Un gerente solo puede revocar las sesiones de sus subordinados' }, 403)
     await admin.auth.admin.signOut(user_id, 'global').catch(() => {})
     return json({ ok: true })
   }
