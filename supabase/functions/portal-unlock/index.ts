@@ -16,16 +16,15 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 //
 // Mientras no existan los 3 secretos, esta función responde con un error claro en vez de fallar feo.
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+const ALLOWED_ORIGINS = ['https://capitalia-beta.vercel.app', 'http://localhost:5173']
+function corsHeaders(origin: string | null): Record<string, string> {
+  const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+  return {
+      'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Headers': 'content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  }
 }
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } })
-}
-
 async function sendViaTwilio(toPhone: string, text: string): Promise<{ ok: true } | { ok: false; message: string }> {
   const sid = Deno.env.get('TWILIO_ACCOUNT_SID')
   const token = Deno.env.get('TWILIO_AUTH_TOKEN')
@@ -54,7 +53,9 @@ async function sendViaTwilio(toPhone: string, text: string): Promise<{ ok: true 
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
+  const headers = corsHeaders(req.headers.get('origin'))
+    if (req.method === 'OPTIONS') return new Response('ok', { headers })
+  function json(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } }) }
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
 
   let body: any
@@ -63,10 +64,14 @@ Deno.serve(async (req) => {
   if (!document_id || typeof document_id !== 'string') return json({ error: 'Falta la cédula' }, 400)
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+  const forwarded = req.headers.get('x-forwarded-for')
+  const unlockIp = forwarded ? forwarded.split(',').pop()!.trim() : (req.headers.get('cf-connecting-ip') ?? 'unknown')
+  const { data: ipOk } = await admin.rpc('check_portal_unlock_ip_limit', { p_ip: unlockIp })
+  if (ipOk === false) return json({ ok: true })
   const { data, error } = await admin.rpc('generate_portal_unlock_code', { p_document_id: document_id })
   if (error) return json({ error: 'No se pudo generar el código' }, 500)
-  if (!data?.ok) return json({ error: 'Si la cédula tiene acceso al portal y un teléfono registrado, recibirás el código en unos minutos.' }, 400)
-
+  if (!data?.ok) return json({ ok: true })
+  
   const sent = await sendViaTwilio(data.phone, `Tu código para recuperar el acceso es: ${data.code} (vence en 10 minutos).`)
   if (!sent.ok) return json({ error: sent.message }, 502)
 
