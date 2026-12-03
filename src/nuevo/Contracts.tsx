@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
 import { money0 } from './lib'
 import { GreetingHeader } from './GreetingHeader'
-import { getFileExtension, isAllowedUpload, isAllowedUploadAsync } from '@/lib/fileValidation'
+import { getFileExtension, isAllowedUploadAsync } from '@/lib/fileValidation'
 
 // Contratos: crear (legal o informal, con el texto generado en pantalla antes de
 // guardar), lista con su estado, subida del firmado (PDF o foto) y vista del
