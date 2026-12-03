@@ -9,7 +9,7 @@ export const ACTION_LABEL: Record<string, string> = {
   application_approved: 'Solicitud aprobada', application_rejected: 'Solicitud rechazada', application_disbursed: 'Solicitud desembolsada',
   api_key_created: 'Llave de API creada', api_key_revoked: 'Llave de API revocada',
   member_branch_changed: 'Sucursal de colaborador cambiada', collection_escalated: 'Cobranza escalada',
-  report_exported: 'Reporte exportado', backup_exported: 'Respaldo exportado'
+  report_exported: 'Reporte exportado', backup_exported: 'Respaldo exportado', backdated_payment: 'Pago con fecha anterior'
 }
 
 export function actionLabel(action: string): string {
