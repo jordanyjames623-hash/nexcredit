@@ -1,4 +1,3 @@
-import { createClient } from 'npm:@supabase/supabase-js@2'
 // NEXCREDIT-2 — Relay hacia nextex.
 //
 // El frontend SOLO llama a esta función; la clave de sitio de nextex (ntx_...) vive en
@@ -73,6 +72,9 @@ Deno.serve(async (req: Request) => {
     console.error('[nextex-relay] NEXTEX_SITE_KEY no configurado en los secrets de la función.')
     return json(500, { ok: false, error: 'server_misconfigured' }, headers)
   }
+  const contentLength = Number(req.headers.get('content-length') ?? '0')
+  if (contentLength > 8192) return json(413, { ok: false, error: 'payload_too_large' }, headers)
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
   let body: unknown
   try {
@@ -90,10 +92,9 @@ Deno.serve(async (req: Request) => {
   // Las métricas alimentan los números financieros de Nextex: solo un usuario
   // real, miembro activo de un negocio, puede enviarlas. La anon key pública
   // no basta (un tercero podría adulterar las métricas).
-  if (type === 'metrica') {
+  if (type === 'metrica' || type === 'error') {
     const auth = req.headers.get('authorization') ?? ''
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
-    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
     const { data: { user } } = await admin.auth.getUser(token)
     if (!user) return json(401, { ok: false, error: 'unauthorized' }, headers)
     const { data: member } = await admin.from('business_members').select('id').eq('user_id', user.id).eq('is_active', true).maybeSingle()
@@ -105,6 +106,9 @@ Deno.serve(async (req: Request) => {
     if (typeof payload.event_type !== 'string' || !payload.event_type.trim()) {
       return json(400, { ok: false, error: 'invalid_event_type' }, headers)
     }
+    const vigiaIp = clientIp(req, payload.ip) ?? 'unknown'
+    const { data: vigiaAllowed } = await admin.rpc('check_api_rate_limit', { p_key: 'relay-vigia:' + vigiaIp, p_limit: 30, p_window_seconds: 60 })
+    if (vigiaAllowed === false) return json(429, { ok: false, error: 'rate_limited' }, headers)
     nextBody = {
       event_type: payload.event_type,
       ip: clientIp(req, payload.ip),
