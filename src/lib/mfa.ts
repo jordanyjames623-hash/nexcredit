@@ -21,7 +21,7 @@ export async function startTotpEnroll(): Promise<TotpEnrollment> {
   // SEC-NEW-11: borrar primero los factores sin verificar que quedaron de intentos
   // anteriores; si no, al décimo intento el propietario queda bloqueado con error 422.
   const { data: factors } = await supabase.auth.mfa.listFactors()
-  const unverified = (factors?.totp ?? []).filter((f) => f.status === 'unverified')
+  const unverified = (factors?.totp ?? []) .filter((f) => (f.status as string) !== 'verified')
   for (const f of unverified) {
     try { await supabase.auth.mfa.unenroll({ factorId: f.id }) } catch { /* sigue igual */ }
   }
