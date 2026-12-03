@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 // Canal de desbloqueo del PIN del portal, por SMS o WhatsApp (Twilio).
-// NO DESPLEGADA TODAVÍA. Para activarla de verdad hacen falta 3 secretos en este proyecto de Supabase
+// DESPLEGADA. Para que envíe SMS de verdad hacen falta 3 secretos en este proyecto de Supabase
 // (Project Settings → Edge Functions → Secrets), obtenidos al crear una cuenta en https://twilio.com:
 //
 //   TWILIO_ACCOUNT_SID       — empieza con "AC..."
