@@ -10,7 +10,7 @@ import { UpgradeToProModal, parsePlanLimitError } from '@/components/UpgradeToPr
 import { RiskProfile } from '@/pages/ClientDetail'
 import { shortDate } from '@/lib/format'
 import { money0, freqStep, FREQ_LABEL } from './lib'
-import { getFileExtension, isAllowedUpload, isAllowedUploadAsync } from '@/lib/fileValidation'
+import { getFileExtension, isAllowedUploadAsync } from '@/lib/fileValidation'
 
 // Nuevo prestamo con TODAS las opciones viejas, en 4 pasos con el aspecto actual (como el
 // asistente viejo): 1 Cliente, 2 Prestamo (+ mora), 3 Evaluacion (+ garantia), 4 Resumen.
