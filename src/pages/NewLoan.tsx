@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Stepper, type Step } from '@/components/ui/Stepper'
 import { FormSection } from '@/components/ui/FormSection'
 import { RiskProfile } from '@/pages/ClientDetail'
-import { getFileExtension, isAllowedUpload, isAllowedUploadAsync } from '@/lib/fileValidation'
+import { getFileExtension, isAllowedUploadAsync } from '@/lib/fileValidation'
 
 type ScheduleRow = { number: number; due_date: string; principal_due: number; interest_due: number }
 
