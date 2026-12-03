@@ -55,7 +55,7 @@ export function BackupsPanel() {
 
   const downloadBackup = useMutation({
     mutationFn: async (jobId: string) => callEdgeFunction<{ url: string }>('backup-manager', { action: 'download_backup', job_id: jobId }),
-    onSuccess: (data) => window.open(data.url, '_blank'),
+    onSuccess: (data) => window.open(data.url, '_blank', 'noopener,noreferrer'),
     onError: (e: any) => setError(e.message ?? 'No se pudo generar el enlace de descarga.')
   })
 
