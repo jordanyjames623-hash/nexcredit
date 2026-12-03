@@ -53,7 +53,7 @@ export function GlobalSearch({ pages, autoFocus, onDone }: { pages: NavItem[]; a
     staleTime: 30_000,
     queryFn: async () => {
       // Se quitan los caracteres con significado especial del filtro para que el texto se busque tal cual.
-      const safe = q.replace(/[%,()*\\]/g, ' ').trim()
+      const safe = q.replace(/[%,()*\\."']/g, ' ').trim()
       const numericText = safe.replace(/^pr-/i, '')
       const numeric = /^\d+$/.test(numericText) ? Number(numericText) : null
       const [clientsRes, loansRes] = await Promise.all([
