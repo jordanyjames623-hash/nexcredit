@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
   if (items.length === 0) return new Response(JSON.stringify({ sent: 0, skipped: 0, failed: 0 }), { headers: { 'Content-Type': 'application/json' } })
 
   const loanIds = [...new Set(items.map((i) => i.loan_id))]
-  const { data: loans } = await supabase.from('loans').select('id, client_id, business_id, deleted_at').in('id', loanIds)
+  const { data: loans } = await supabase.from('loans').select('id, client_id, business_id, assigned_to, deleted_at').in('id', loanIds)
   const loanById = new Map((loans ?? []).map((l) => [l.id, l]))
   const clientIds = [...new Set((loans ?? []).map((l) => l.client_id))]
   const { data: clients } = await supabase.from('clients').select('id, full_name, deleted_at').in('id', clientIds)
@@ -61,6 +61,8 @@ Deno.serve(async (req) => {
 
   const bizIds = [...new Set(items.map((i) => i.business_id))]
   const { data: subs } = await supabase.from('push_subscriptions').select('user_id, business_id, endpoint, p256dh, auth').in('business_id', bizIds)
+  const { data: members } = await supabase.from('business_members').select('user_id, business_id, role, permissions').in('business_id', bizIds).eq('is_active', true)
+  const memberByKey = new Map((members ?? []).map((m) => [`${m.business_id}:${m.user_id}`, m]))
   const subsByBiz = new Map<string, NonNullable<typeof subs>>()
   for (const s of subs ?? []) {
     const arr = subsByBiz.get(s.business_id) ?? []
@@ -80,6 +82,12 @@ Deno.serve(async (req) => {
     const title = item.kind === 'overdue' ? 'Cuota vencida' : 'Cuota vence hoy'
     const body = `${client.full_name} — ${money(amount)} (cuota ${item.number})`
     for (const sub of targets) {
+      const member = memberByKey.get(`${item.business_id}:${sub.user_id}`)
+      if (!member) { skipped++; continue }
+      const perms = (member.permissions ?? {}) as Record<string, boolean>
+      const canSeeAll = member.role === 'owner' || perms['loans.view_all'] === true
+      if (!canSeeAll && loan.assigned_to !== sub.user_id) { skipped++; continue }
+      if (!/^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|push\.apple\.com|services\.mozilla\.com|notify\.windows\.com)\//.test(sub.endpoint)) { skipped++; continue }
       const { data: existing } = await supabase.from('push_deliveries').select('id')
         .eq('business_id', item.business_id).eq('user_id', sub.user_id)
         .eq('loan_id', item.loan_id).eq('installment_number', item.number).eq('kind', item.kind).maybeSingle()
