@@ -311,6 +311,13 @@ function CollaboratorCard({ collaborator, lastActivity, isOnline, onChanged, oth
     mutationFn: async () => {
       const { error } = await supabase.rpc('set_collaborator_active', { p_user_id: collaborator.user_id, p_active: !collaborator.is_active })
       if (error) throw error
+      if (collaborator.is_active) {
+        try {
+          await callEdgeFunction('collaborators-admin', { action: 'revoke_sessions', user_id: collaborator.user_id })
+        } catch {
+          // best-effort: la desactivación ya quedó; no se bloquea por esto
+        }
+      }
     },
     onSuccess: onChanged,
     onError: (e: any) => window.alert(e.message ?? 'No se pudo cambiar el estado.')
