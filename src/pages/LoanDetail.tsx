@@ -11,7 +11,7 @@ import { money, shortDate } from '@/lib/format'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useAuth } from '@/contexts/AuthContext'
 import { Receipt, type ReceiptData } from '@/components/Receipt'
-import { getFileExtension, isAllowedUpload, isAllowedUploadAsync } from '@/lib/fileValidation'
+import { getFileExtension, isAllowedUploadAsync } from '@/lib/fileValidation'
 
 type LoanRow = {
   id: string; client_id: string; loan_number: number; status: string; loan_type: string
