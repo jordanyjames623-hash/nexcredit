@@ -8,7 +8,7 @@
 // Por qué así: imprimir usaba un iframe oculto (printElement) y en el celular no abría
 // el diálogo; compartir solo mandaba texto, nunca un PDF. Ahora:
 //  - Imprimir abre el recibo en una pestaña nueva, con su propio botón
-//    "Imprimir / PDF" y window.print() al cargar (mismo patrón que Contratos);
+//    "Imprimir / PDF" y window.print() al cargar desde la ventana padre (mismo patrón que Contratos);
 //  - Compartir genera un PDF real (jsPDF) y lo manda como archivo: en el celular la
 //    hoja de compartir muestra WhatsApp y el PDF llega como documento.
 // Si el celular no acepta compartir archivos, el respaldo es el texto de siempre.
@@ -161,8 +161,8 @@ export function buildReceiptHtml(input: ReceiptDocInput): string {
     (p.next_due_date ? `<p>Próxima cuota: ${esc(shortDate(p.next_due_date))} · RD$ ${esc(money(p.next_installment_amount))}</p>` : '') +
     (input.footer ? `<p style="text-align:center;margin-top:10px">${esc(input.footer)}</p>` : '') +
     '</div>' +
-    '<div class="actions"><button onclick="window.print()">Imprimir / PDF</button></div>' +
-    '</div></div><script>window.addEventListener("load",function(){window.print()})</script></body></html>'
+    '<div class="actions"><button class="print-btn">Imprimir / PDF</button></div>' +
+    '</div></div></body></html>'
 }
 
 export function openReceiptPrintTab(input: ReceiptDocInput): boolean {
@@ -170,6 +170,10 @@ export function openReceiptPrintTab(input: ReceiptDocInput): boolean {
   const url = URL.createObjectURL(blob)
   const win = window.open(url, '_blank')
   if (!win) { URL.revokeObjectURL(url); return false }
+  win.addEventListener('load', () => {
+    win.document.querySelector('.print-btn')?.addEventListener('click', () => win.print())
+    win.print()
+  })
   return true
 }
 
