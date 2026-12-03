@@ -6,15 +6,16 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 // collaborators-admin, y verifica is_platform_admin leyendo la tabla directamente (nunca confiando
 // en nada que mande el navegador).
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'content-type, authorization',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
-}
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } })
-}
-// Lee el claim `aal` del JWT del llamador (sin verificar la firma: la firma ya
+const ALLOWED_ORIGINS = ['https://capitalia-beta.vercel.app', 'http://localhost:5173']
+  function corsHeaders(origin: string | null): Record<string, string> {
+    const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+      return {
+          'Access-Control-Allow-Origin': allow,
+        'Access-Control-Allow-Headers': 'content-type, authorization',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      }
+     }
+/ Lee el claim `aal` del JWT del llamador (sin verificar la firma: la firma ya
 // la verificó asCaller.auth.getUser). Devuelve null si no se puede leer.
 function jwtAal(authHeader: string): string | null {
   try {
@@ -29,7 +30,9 @@ function jwtAal(authHeader: string): string | null {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
+  const headers = corsHeaders(req.headers.get('origin'))
+  if (req.method === 'OPTIONS') return new Response('ok', { headers })
+  function json(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } }) }
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
 
   const authHeader = req.headers.get('Authorization') ?? ''
@@ -51,6 +54,7 @@ Deno.serve(async (req) => {
   const verifier = createClient(url, anonKey)
   const { error: authErr } = await verifier.auth.signInWithPassword({ email: user.email, password })
   if (authErr) return json({ error: 'Contraseña incorrecta' }, 401)
+  await verifier.auth.signOut({ scope: 'local' }).catch(() => {})
 
   const { data: profile } = await admin.from('profiles').select('is_platform_admin').eq('id', user.id).single()
   if (!profile?.is_platform_admin) return json({ error: 'Solo el administrador de la plataforma puede hacer esto' }, 403)
