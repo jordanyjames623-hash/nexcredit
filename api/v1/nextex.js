@@ -32,6 +32,15 @@ export default async function handler(req, res) {
   if (business.subscription_plan !== 'business') {
     return res.status(403).json({ error: 'plan_required' })
   }
+  // SEC-NEW-10: límite de velocidad por llave (60/min). Fail-open: si el
+  // limitador falla, la llamada sigue (no se rompe nextex).
+  const { data: allowed } = await supabase.rpc('check_api_rate_limit', {
+    p_key: 'nextex:' + key, p_limit: 60, p_window_seconds: 60,
+  })
+  if (allowed === false) {
+    res.setHeader('Retry-After', '60')
+    return res.status(429).json({ error: 'rate_limited' })
+  }
   const { data: summary, error: sumError } = await supabase.rpc('nextex_business_summary', {
     p_business: business.id
   })
