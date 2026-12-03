@@ -160,3 +160,139 @@ begin
     execute format('alter table public.activity_logs enable trigger %I', r.tgname);
   end loop;
 end $$;
+
+-- ---------- (e) SEC-NEW-08: portal — bloqueo de fila + dummy crypt ----------
+-- client_portal_login: FOR UPDATE en la lectura de la fila + dummy crypt cuando
+-- la cédula no existe (para que el tiempo de respuesta no delate si existe).
+create or replace function public.client_portal_login(p_document_id text, p_pin text)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare
+  c record; v_count int; v_token text; v_hash text;
+  v_new_attempts int; v_new_lockout_count int; v_lock_minutes int;
+begin
+  select count(*) into v_count from public.clients
+    where document_id = btrim(p_document_id) and deleted_at is null and portal_pin_hash is not null;
+  if v_count = 0 then perform extensions.crypt('0000', extensions.gen_salt('bf')); return jsonb_build_object('ok', false, 'message', 'Cédula o PIN incorrecto'); end if;
+  if v_count > 1 then return jsonb_build_object('ok', false, 'message', 'No se pudo verificar tu identidad. Contacta al negocio.'); end if;
+
+  select * into c from public.clients
+    where document_id = btrim(p_document_id) and deleted_at is null and portal_pin_hash is not null for update;
+
+  if c.portal_pin_locked_until is not null and c.portal_pin_locked_until > now() then
+    return jsonb_build_object('ok', false, 'message', 'Demasiados intentos. Intenta de nuevo en unos minutos.');
+  end if;
+
+  if extensions.crypt(p_pin, c.portal_pin_hash) <> c.portal_pin_hash then
+    v_new_attempts := c.portal_pin_failed_attempts + 1;
+    if v_new_attempts >= 5 then
+      v_new_lockout_count := c.portal_pin_lockout_count + 1;
+      v_lock_minutes := case when v_new_lockout_count = 1 then 2 when v_new_lockout_count = 2 then 5 else 15 end;
+      update public.clients set
+        portal_pin_failed_attempts = 0,
+        portal_pin_lockout_count = v_new_lockout_count,
+        portal_pin_locked_until = now() + (v_lock_minutes || ' minutes')::interval
+        where id = c.id;
+    else
+      update public.clients set portal_pin_failed_attempts = v_new_attempts where id = c.id;
+    end if;
+    return jsonb_build_object('ok', false, 'message', 'Cédula o PIN incorrecto');
+  end if;
+
+  update public.clients set portal_pin_failed_attempts = 0, portal_pin_locked_until = null, portal_pin_lockout_count = 0 where id = c.id;
+
+  v_token := encode(extensions.gen_random_bytes(32), 'hex');
+  v_hash := encode(extensions.digest(v_token, 'sha256'), 'hex');
+  insert into public.client_portal_sessions (business_id, client_id, token_hash, expires_at)
+  values (c.business_id, c.id, v_hash, now() + interval '12 hours');
+
+  return jsonb_build_object('ok', true, 'token', v_token, 'client_name', c.full_name);
+end $function$;
+
+-- generate_portal_unlock_code: FOR UPDATE + dummy crypt cuando la cédula no existe.
+create or replace function public.generate_portal_unlock_code(p_document_id text)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare
+  c record; v_count int; v_code text;
+begin
+  select count(*) into v_count from public.clients
+   where document_id = btrim(p_document_id) and deleted_at is null and portal_pin_hash is not null;
+  if v_count <> 1 then
+    perform extensions.crypt('000000', extensions.gen_salt('bf'));
+    return jsonb_build_object('ok', false, 'message', 'No se pudo iniciar la recuperación. Verifica tu cédula o contacta al negocio.');
+  end if;
+
+  select * into c from public.clients
+   where document_id = btrim(p_document_id) and deleted_at is null and portal_pin_hash is not null for update;
+  if c.whatsapp is null and c.phone is null then
+    return jsonb_build_object('ok', false, 'message', 'No se pudo iniciar la recuperación. Verifica tu cédula o contacta al negocio.');
+  end if;
+  if c.portal_unlock_requested_at is not null and c.portal_unlock_requested_at > now() - interval '60 seconds' then
+    return jsonb_build_object('ok', false, 'message', 'Espera un momento antes de pedir otro código');
+  end if;
+
+  v_code := lpad((( ('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint & 2147483647 ) % 900000 + 100000)::text, 6, '0');
+  update public.clients set
+    portal_unlock_code_hash = extensions.crypt(v_code, extensions.gen_salt('bf')),
+    portal_unlock_code_expires_at = now() + interval '10 minutes',
+    portal_unlock_attempts = 0,
+    portal_unlock_requested_at = now()
+  where id = c.id;
+
+  return jsonb_build_object('ok', true, 'code', v_code, 'phone', coalesce(c.whatsapp, c.phone), 'client_name', c.full_name);
+end
+$function$;
+
+-- confirm_portal_unlock: FOR UPDATE + dummy crypt cuando la cédula no existe.
+create or replace function public.confirm_portal_unlock(p_document_id text, p_code text, p_new_pin text)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare
+  c record; v_count int;
+begin
+  select count(*) into v_count from public.clients
+   where document_id = btrim(p_document_id) and deleted_at is null and portal_pin_hash is not null;
+  if v_count <> 1 then
+    perform extensions.crypt('000000', extensions.gen_salt('bf'));
+    return jsonb_build_object('ok', false, 'message', 'Código incorrecto o vencido.');
+  end if;
+
+  select * into c from public.clients
+   where document_id = btrim(p_document_id) and deleted_at is null and portal_pin_hash is not null for update;
+
+  if c.portal_unlock_code_hash is null or c.portal_unlock_code_expires_at is null or c.portal_unlock_code_expires_at < now() then
+    return jsonb_build_object('ok', false, 'message', 'El código venció. Pide uno nuevo.');
+  end if;
+  if c.portal_unlock_attempts >= 5 then
+    return jsonb_build_object('ok', false, 'message', 'Demasiados intentos con este código. Pide uno nuevo.');
+  end if;
+  if p_new_pin !~ '^[0-9]{4,6}$' then
+    return jsonb_build_object('ok', false, 'message', 'El PIN nuevo debe tener entre 4 y 6 dígitos');
+  end if;
+
+  if extensions.crypt(p_code, c.portal_unlock_code_hash) <> c.portal_unlock_code_hash then
+    update public.clients set portal_unlock_attempts = portal_unlock_attempts + 1 where id = c.id;
+    return jsonb_build_object('ok', false, 'message', 'Código incorrecto');
+  end if;
+
+  update public.clients set
+    portal_pin_hash = extensions.crypt(p_new_pin, extensions.gen_salt('bf')),
+    portal_pin_set_at = now(), portal_pin_failed_attempts = 0, portal_pin_locked_until = null, portal_pin_lockout_count = 0,
+    portal_unlock_code_hash = null, portal_unlock_code_expires_at = null, portal_unlock_attempts = 0
+  where id = c.id;
+  delete from public.client_portal_sessions where client_id = c.id;
+  perform private.log_activity(c.business_id, 'client_portal_pin_reset_via_unlock_code', 'client', c.id, c.id, null, null, null);
+
+  return jsonb_build_object('ok', true);
+end
+$function$;
