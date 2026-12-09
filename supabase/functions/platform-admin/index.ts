@@ -11,7 +11,7 @@ const ALLOWED_ORIGINS = ['https://capitalia-beta.vercel.app', 'http://localhost:
     const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
       return {
           'Access-Control-Allow-Origin': allow,
-        'Access-Control-Allow-Headers': 'content-type, authorization',
+        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
         'Access-Control-Allow-Methods': 'POST, OPTIONS',
       }
      }
