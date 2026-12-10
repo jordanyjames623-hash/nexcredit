@@ -12,7 +12,7 @@ type Membership = {
 }
 
 export type Business = {
-  id: string; name: string; owner_name: string | null; logo_url: string | null
+  id: string; name: string; owner_id: string | null; owner_name: string | null; logo_url: string | null
   phone: string | null; whatsapp: string | null; address: string | null; email: string | null
   rnc: string | null; currency: string; receipt_footer: string | null
   subscription_plan: 'basic' | 'pro' | 'business'
@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // SEC-002: la llave nextex NO viaja en el contexto (la pide aparte solo el panel del
   // dueno). El resto de campos se piden explicitos para no traer columnas nuevas por accidente.
   async function loadBusiness() {
-    const { data, error } = await supabase.from('businesses').select('id, name, owner_name, logo_url, phone, whatsapp, address, email, rnc, currency, receipt_footer, subscription_plan, collection_goal').maybeSingle()
+    const { data, error } = await supabase.from('businesses').select('id, name, owner_id, owner_name, logo_url, phone, whatsapp, address, email, rnc, currency, receipt_footer, subscription_plan, collection_goal').maybeSingle()
     if (!error) setBusiness(data ? ({ ...data, nextex_id: null, nextex_key: null } as Business) : null)
   }
 

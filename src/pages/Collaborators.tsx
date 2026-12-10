@@ -63,10 +63,10 @@ function timeAgo(iso: string | undefined) {
 }
 
 export function Collaborators() {
-  const { isOwner, hasPermission, session, profile } = useAuth()
+  const { isOwner, hasPermission, session, profile, business } = useAuth()
   const canManageEmployees = isOwner || hasPermission('employees.manage')
-  const ownerId = session?.user.id ?? ''
-  const ownerName = profile?.full_name || 'Propietario'
+  const ownerId = business?.owner_id ?? session?.user.id ?? ''
+  const ownerName = business?.owner_name || profile?.full_name || 'Propietario'
   const qc = useQueryClient()
   const isOnline = useOnlineStatus()
   const [showForm, setShowForm] = useState(false)
@@ -146,7 +146,7 @@ export function Collaborators() {
             isOnline={isOnline}
             onChanged={invalidate}
             otherPeople={[
-              { id: ownerId, name: `${ownerName} (${isOwner ? 'Propietario' : 'Gerente'})` },
+              { id: ownerId, name: `${ownerName} (Propietario)` },
               ...(data ?? []).filter((x) => x.user_id !== c.user_id).map((x) => ({ id: x.user_id, name: `${x.full_name || x.email} (${x.permissions?.['employees.manage'] ? 'Gerente' : 'Colaborador'})` }))
             ]}
             grantedTargets={(grants ?? []).filter((g) => g.viewer_id === c.user_id).map((g) => g.target_id)}
