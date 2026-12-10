@@ -104,31 +104,6 @@ export function ProPitchContent({ compact }: { compact?: boolean }) {
   )
 }
 
-// Oferta del plan Business — solo promete lo que realmente existe hoy en NEXCREDIT.
-export function BusinessPitchContent({ compact }: { compact?: boolean }) {
-  const { data: limits } = usePlanLimits()
-  const { business: myBusiness, session } = useAuth()
-  const business = limits?.find((l) => l.plan === 'business')
-  return (
-    <div>
-      <div className={`mb-4 rounded-lg border border-primary/30 bg-primary/5 text-center ${compact ? 'p-3' : 'p-4'}`}>
-        <p className={`money font-bold text-primary-dark ${compact ? 'text-2xl' : 'text-3xl'}`}>{business?.price_label ?? '—'}</p>
-        <p className="mt-1 text-xs text-content-muted">Plan Business</p>
-      </div>
-      <ul className="mb-5 space-y-1.5 text-sm text-content/80">
-        <li>✓ Todo lo del plan Pro, {countLabel(business?.max_clients ?? null, 'clientes')}</li>
-        <li>✓ Concentración de cartera (Top 5 / 10 / 20 clientes)</li>
-        <li>✓ Comparación de períodos (este mes vs. mes anterior)</li>
-        <li>✓ Panel ejecutivo completo</li>
-      </ul>
-      <a href={upgradeWhatsappLink('Business', myBusiness?.name, myBusiness?.owner_name, myBusiness ? PLAN_NAME_ES[myBusiness.subscription_plan] : null, session?.user.email)} target="_blank" rel="noopener noreferrer" className="btn-solid flex w-full items-center justify-center">
-        <MessageCircle size={16} className="mr-1.5" /> Escríbeme por WhatsApp para activarlo
-      </a>
-      <p className="mt-3 text-center text-xs text-content-muted">Activamos tu cuenta apenas confirmes el pago.</p>
-    </div>
-  )
-}
-
 export function UpgradeToProModal({ reason, onClose }: { reason: (typeof REASON_KEYS)[number]; onClose: () => void }) {
   const { data: limits } = usePlanLimits()
   const business = reason === 'business_feature'
@@ -147,7 +122,7 @@ export function UpgradeToProModal({ reason, onClose }: { reason: (typeof REASON_
 
       <div className="p-6">
         <p className="mb-4 text-sm text-content/80">{reasonText(reason, limits)}</p>
-        {business ? <BusinessPitchContent /> : <ProPitchContent />}
+        <ProPitchContent />
       </div>
     </Modal>
   )
