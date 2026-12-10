@@ -22,8 +22,8 @@ export type QueuedPayment = {
   late_fee: number
   payment_method: string
   notes: string | null
-  user_id?: string
-  business_id?: string
+  user_id?: string;
+  business_id?: string;
   queued_at: string
   status: 'pending' | 'syncing' | 'failed'
   error_message?: string
@@ -34,7 +34,6 @@ const EVENT = 'capitalia-payment-queue-changed'
 // Identidad de la sesión activa; la pone AuthContext cuando cambia la sesión.
 // La cola nunca muestra ni sincroniza pagos de otro usuario o negocio.
 let currentIdentity: { userId: string | null; businessId: string | null } = { userId: null, businessId: null }
-
 export function setPaymentQueueIdentity(userId: string | null, businessId: string | null) {
   currentIdentity = { userId, businessId }
   window.dispatchEvent(new Event(EVENT))
@@ -195,10 +194,7 @@ export async function listQueue(): Promise<QueuedPayment[]> {
 export function subscribeQueue(callback: () => void): () => void {
   window.addEventListener(EVENT, callback)
   window.addEventListener('storage', callback) // por si hay otra pestaña abierta
-  return () => {
-    window.removeEventListener(EVENT, callback)
-    window.removeEventListener('storage', callback)
-  }
+  return () => { window.removeEventListener(EVENT, callback); window.removeEventListener('storage', callback) }
 }
 
 export async function enqueuePayment(item: Omit<QueuedPayment, 'id' | 'status' | 'queued_at'>): Promise<string> {
