@@ -796,7 +796,7 @@ function RegisterPaymentModal({ loanId, loanNumber, clientName, onClose, onDone,
   const [amount, setAmount] = useState('')
   const [principalAmt, setPrincipalAmt] = useState('')
   const [interestAmt, setInterestAmt] = useState('')
-  const [lateFeeAmt, setLateFeeAmt] = useState('')
+    const [lateFeeAmt, setLateFeeAmt] = useState('')
   const [notes, setNotes] = useState('')
   const [method, setMethod] = useState<(typeof PAYMENT_METHODS)[number]>('cash')
   const [error, setError] = useState<string | null>(null)
@@ -818,13 +818,18 @@ function RegisterPaymentModal({ loanId, loanNumber, clientName, onClose, onDone,
 
   // Un pago sin conexión se guarda en este dispositivo con SU PROPIA llave de idempotencia y se envía solo
   // al recuperar señal (ver lib/paymentQueue.ts): el servidor nunca lo aplica dos veces, aunque se reintente.
-  function queueOffline() {
+  async function queueOffline() {
     const f = currentFields()
-    enqueuePayment({
-      idempotency_key: idempotencyKey, loan_id: loanId, loan_number: loanNumber, client_name: clientName,
-      payment_type: f.p_payment_type, amount: f.p_amount, principal: f.p_principal, interest: f.p_interest,
-      late_fee: f.p_late_fee, payment_method: f.p_payment_method, notes: notes.trim() || null
-    })
+    try {
+      await enqueuePayment({
+        idempotency_key: idempotencyKey, loan_id: loanId, loan_number: loanNumber, client_name: clientName,
+        payment_type: f.p_payment_type, amount: f.p_amount, principal: f.p_principal, interest: f.p_interest,
+        late_fee: f.p_late_fee, payment_method: f.p_payment_method, notes: notes.trim() || null
+      })
+  } catch {
+    toast.error('No se pudo guardar el pago sin conexión. Inténtalo de nuevo cuando tengas señal.');
+    return
+  }
     toast.success('Pago guardado. Se enviará al recuperar señal.')
     onQueued()
   }
