@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-// API pública de SOLO LECTURA de CAPITALIA (plan Business).
+// API pública de SOLO LECTURA de CAPITALIA (planes Pro y Business).
 // Autenticación: llave de API en el header x-api-key: cap_... (o Authorization: Bearer cap_...).
 // Cada consulta se filtra SIEMPRE por el negocio dueño de la llave.
 
@@ -39,13 +39,28 @@ Deno.serve(async (req) => {
   if (req.method !== 'GET') return json({ error: 'Solo se permite GET (API de solo lectura)' }, 405)
 
   const auth = req.headers.get('authorization') ?? ''
-  const key = (req.headers.get('x-api-key') ?? (auth.toLowerCase().startsWith('bearer ') ? auth.slice(7) : '')).trim()
+  const key = (req.headers.get('x-api-key') ?? (auth.toLowerCase().startsWith('bearer ') ? auth.slice(7) : ''))
+
   if (!key.startsWith('cap_')) return json({ error: 'Falta la llave de API (header x-api-key)' }, 401)
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
-  const { data: businessId, error: keyError } = await admin.rpc('resolve_api_key', { p_key_hash: await sha256Hex(key) })
+
+  const keyHash = await sha256Hex(key)
+  const { data: businessId, error: keyError } = await admin.rpc('resolve_api_key', { p_key_hash: keyHash })
+
   if (keyError || !businessId) {
-    return json({ error: 'Llave inválida, revocada, o el negocio ya no tiene plan Business' }, 401)
+    return json({ error: 'Llave inválida, revocada, o el negocio ya no tiene un plan con acceso a la API' }, 401)
+  }
+
+  // Límite de velocidad: 60 peticiones por minuto por llave. Si el limitador
+  // falla, se permite la consulta (fail-open).
+  const { data: allowed } = await admin.rpc('check_api_rate_limit', {
+    p_key: 'public-api:' + keyHash, p_limit: 60, p_window_seconds: 60
+  })
+  if (allowed === false) {
+    return new Response(JSON.stringify({ error: 'Límite de velocidad: demasiadas peticiones' }), {
+      status: 429, headers: { 'Content-Type': 'application/json', ...CORS, 'Retry-After': '60' }
+    })
   }
 
   const url = new URL(req.url)
@@ -58,6 +73,7 @@ Deno.serve(async (req) => {
 
   let query = admin.from(cfg.table).select(cfg.columns, { count: 'exact' }).eq('business_id', businessId)
   if (cfg.softDelete) query = query.is('deleted_at', null)
+
   const { data, count, error } = await query.order(cfg.order, { ascending: false }).range(offset, offset + limit - 1)
   if (error) return json({ error: 'No se pudo consultar' }, 500)
 
