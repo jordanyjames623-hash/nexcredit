@@ -1,17 +1,23 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
-}
+const ALLOWED_ORIGINS = ['https://capitalia-beta.vercel.app', 'http://localhost:5173']
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } })
+function corsHeaders(origin: string | null): Record<string, string> {
+  const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+  return {
+    'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  }
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
+  const headers = corsHeaders(req.headers.get('origin'))
+  if (req.method === 'OPTIONS') return new Response('ok', { headers })
+
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
+
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
   let body: any
   try { body = await req.json() } catch { return json({ error: 'JSON inválido' }, 400) }
@@ -32,6 +38,7 @@ Deno.serve(async (req) => {
   const verifier = createClient(SUPABASE_URL, ANON_KEY)
   const { error: signInErr } = await verifier.auth.signInWithPassword({ email: user.email, password })
   if (signInErr) return json({ error: 'Contraseña incorrecta' }, 401)
+  await verifier.auth.signOut()
 
   if (action === 'verify_password') {
     return json({ ok: true })
@@ -52,7 +59,7 @@ Deno.serve(async (req) => {
       return json({ error: 'Debe escribir ELIMINAR para confirmar' }, 400)
     }
     const { error } = await admin.rpc('wipe_business_data', { p_business_id: member.business_id, p_actor: user.id })
-    if (error) return json({ error: error.message }, 400)
+    if (error) return json({ error: 'No se pudieron eliminar los datos' }, 400)
     return json({ ok: true })
   }
 
