@@ -35,8 +35,8 @@ export function PendingPaymentsIndicator() {
                       <div className="mt-1.5 space-y-1.5">
                         <p className="flex items-center gap-1 text-xs text-danger"><AlertTriangle size={12} aria-hidden="true" /> {i.error_message}</p>
                         <div className="flex gap-2">
-                          <button onClick={() => retryQueueItem(i.id)} className="text-xs font-medium text-primary hover:underline">Reintentar</button>
-                          <button onClick={() => removeFromQueue(i.id)} className="text-xs text-content-muted hover:text-danger">Descartar</button>
+                          <button onClick={() => void retryQueueItem(i.id)} className="text-xs font-medium text-primary hover:underline">Reintentar</button>
+                          <button onClick={()  => void removeFromQueue(i.id)} className="text-xs text-content-muted hover:text-danger">Descartar</button>
                         </div>
                       </div>
                     ) : (
@@ -46,7 +46,7 @@ export function PendingPaymentsIndicator() {
                 )
               })}
             </div>
-            <button onClick={() => syncPaymentQueue()} className="btn-secondary mt-3 w-full !py-1.5 text-xs">
+            <button onClick={() => void syncPaymentQueue()} className="btn-secondary mt-3 w-full !py-1.5 text-xs">
               <RefreshCw size={13} aria-hidden="true" /> Sincronizar ahora
             </button>
           </div>
