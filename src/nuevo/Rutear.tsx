@@ -244,6 +244,10 @@ function OpenRuteoCard({ session, routeName, onClose }: { session: RuteoSession;
           <p className="money text-sm font-medium text-content">{resumen === undefined ? '…' : `RD$ ${money(resumen.collected_off_route_cash)}`}</p>
         </div>
         <div>
+          <p className="t-label">Cobro fuera de ruta (transferencia)</p>
+          <p className="money text-sm font-medium text-content">{resumen === undefined ? '…' : `RD$ ${money(resumen.collected_off_route_transfer)}`}</p>
+        </div>
+        <div>
         
           <p className="t-label">Cobro fuera de ruta (otros métodos)</p>
           <p className="money text-sm font-medium text-content">{resumen === undefined ? '…' : `RD$ ${money(resumen.collected_off_route_other)}`}</p>
