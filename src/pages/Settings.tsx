@@ -11,7 +11,7 @@ import { ApiKeysPanel } from '@/components/ApiKeysPanel'
 import { NextexConnectionPanel } from '@/components/NextexConnectionPanel'
 import { MfaSettings } from '@/components/MfaSettings'
 import { PushSettings } from '@/components/PushSettings'
-import { ProPitchContent, BusinessPitchContent } from '@/components/UpgradeToProModal'
+import { ProPitchContent } from '@/components/UpgradeToProModal'
 import { applyTheme, getTheme, type NcTheme } from '@/nuevo/theme'
 
 const PLAN_LABEL = { basic: 'Básico', pro: 'Pro', business: 'Business' } as const
@@ -49,10 +49,7 @@ export function Settings() {
           </div>
           {plan === 'basic' && <ProPitchContent compact />}
           {plan === 'pro' && (
-            <>
-              <p className="mb-4 text-sm text-content-muted">Tienes acceso a todas las funciones de Pro. Si quieres análisis más profundos de tu cartera, existe el plan Business:</p>
-              <BusinessPitchContent compact />
-            </>
+        <p className="text-sm text-content-muted">Ya tienes el plan Pro, con acceso a todas las funciones Pro.</p>
           )}
           {plan === 'business' && (
             <p className="text-sm text-content-muted">Tienes el plan Business: acceso completo a todas las funciones de NEXCREDIT. Gracias.</p>
@@ -60,13 +57,13 @@ export function Settings() {
         </AccordionSection>
       )}
 
-      {isOwner && plan === 'business' && (
+      {isOwner && (plan === 'pro' || plan === 'business') && (
         <AccordionSection id="sucursales" title="Sucursales" openId={openSection} setOpenId={setOpenSection}>
           <BranchesPanel />
         </AccordionSection>
       )}
 
-      {isOwner && plan === 'business' && (
+      {isOwner && (plan === 'pro' || plan === 'business') && (
         <AccordionSection id="integraciones" title="Integraciones (API)" openId={openSection} setOpenId={setOpenSection}>
           <ApiKeysPanel />
         </AccordionSection>
