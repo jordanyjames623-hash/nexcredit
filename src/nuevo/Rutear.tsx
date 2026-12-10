@@ -527,14 +527,6 @@ function CreateClosePassword() {
             <span className="text-content-muted">Esperado ahora: </span>
             <span className="money font-semibold text-content">{expected === undefined ? '…' : `RD$ ${money(expected)}`}</span>
           </p>
-          <p className="rounded-lg bg-background px-3 py-2 text-sm">
-            <span className="text-content-muted">Cobrado por otros métodos: </span>
-            <span className="money font-semibold text-content">{resumen === undefined ? '…' : `RD$ ${money(resumen.collected_other)}`}</span>
-          </p>
-          <p className="rounded-lg bg-background px-3 py-2 text-sm">
-            <span className="text-content-muted">Cobro fuera de ruta (otros métodos): </span>
-          <span className="money font-semibold text-content">{resumen === undefined ? '…' : `RD$ ${money(resumen.collected_off_route_other)}`}</span>
-      </p>
           <div>
             <label className="field-label" htmlFor="delivered">Monto devuelto (RD$)</label>
             <input id="delivered" type="number" min="0" step="0.01" required className="field-input money" value={delivered} onChange={(e) => setDelivered(e.target.value)} />
