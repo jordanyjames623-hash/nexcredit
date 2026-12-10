@@ -109,7 +109,6 @@ export function Dashboard() {
   const canCustomizeDashboard = hasFeature('dashboard_personalizado')
   const { data: planLimits } = usePlanLimits()
   const proLimit = planLimits?.find((l) => l.plan === 'pro')
-  const businessLimit = planLimits?.find((l) => l.plan === 'business')
 
   const today = new Date()
   const todayIso = today.toISOString().slice(0, 10)
@@ -215,8 +214,8 @@ export function Dashboard() {
   const carteraDelta = snap && risk ? pctChange(Number(risk.cartera_total), Number(snap.cartera_total)) : null
   const vencidaDelta = snap && risk ? pctChange(Number(risk.cartera_vencida), Number(snap.cartera_vencida)) : null
 
-  const showBanner = isOwner && bannerOpen && (plan === 'basic' || plan === 'pro')
-  const bannerTarget = plan === 'basic' ? 'Pro' : 'Business'
+  const showBanner = isOwner && bannerOpen && plan === 'basic'
+  const bannerTarget = 'Pro'
 
   return (
     <div className="space-y-6">
@@ -224,17 +223,11 @@ export function Dashboard() {
         <div className="glass-card flex flex-wrap items-center justify-between gap-3 !border-primary/30 !bg-primary/5 p-4">
           <div className="flex items-center gap-3">
             <Sparkles size={18} className="shrink-0 text-primary" aria-hidden="true" />
-            {plan === 'basic' ? (
-              <p className="text-sm text-content">
-                Estás en el plan Básico. Pasa a <span className="font-semibold text-primary-dark">Pro por {proLimit?.price_label ?? '$9.99/mes'}</span> y desbloquea
-                {proLimit?.max_clients ? ` hasta ${proLimit.max_clients} clientes` : ' clientes'}
-                {proLimit?.max_loans ? ` y ${proLimit.max_loans} préstamos` : ' y préstamos'}, colaboradores, cobranza y más.
-              </p>
-            ) : (
-              <p className="text-sm text-content">
-                Estás en el plan Pro. Pasa a <span className="font-semibold text-primary-dark">Business por {businessLimit?.price_label ?? '$29.99/mes'}</span> y desbloquea sucursales, concentración de cartera, personalización del dashboard y API.
-              </p>
-            )}
+            <p className="text-sm text-content">
+              Estás en el plan Básico. Pasa a <span className="font-semibold text-primary-dark">Pro por {proLimit?.price_label ?? 'RD$1,500/mes'}</span> y desbloquea
+              {proLimit?.max_clients ? ` hasta ${proLimit.max_clients} clientes` : ' clientes'}
+              {proLimit?.max_loans ? ` y ${proLimit.max_loans} préstamos` : ' y préstamos'}, colaboradores, cobranza y más.
+            </p>
           </div>
           <div className="flex items-center gap-3">
             <button onClick={() => setComparingPlans(true)} className="text-xs font-medium text-primary hover:underline">Ver más</button>
