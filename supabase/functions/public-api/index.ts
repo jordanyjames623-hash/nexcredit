@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'GET') return json({ error: 'Solo se permite GET (API de solo lectura)' }, 405)
 
   const auth = req.headers.get('authorization') ?? ''
-  const key = (req.headers.get('x-api-key') ?? (auth.toLowerCase().startsWith('bearer ') ? auth.slice(7) : ''))
+  const key = (req.headers.get('x-api-key') ?? (auth.toLowerCase().startsWith('bearer ') ? auth.slice(7) : '')).trim()
 
   if (!key.startsWith('cap_')) return json({ error: 'Falta la llave de API (header x-api-key)' }, 401)
 
@@ -73,7 +73,6 @@ Deno.serve(async (req) => {
 
   let query = admin.from(cfg.table).select(cfg.columns, { count: 'exact' }).eq('business_id', businessId)
   if (cfg.softDelete) query = query.is('deleted_at', null)
-
   const { data, count, error } = await query.order(cfg.order, { ascending: false }).range(offset, offset + limit - 1)
   if (error) return json({ error: 'No se pudo consultar' }, 500)
 
