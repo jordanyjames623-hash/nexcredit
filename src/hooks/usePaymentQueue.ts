@@ -4,10 +4,11 @@ import { listQueue, subscribeQueue, syncPaymentQueue, type QueuedPayment } from 
 // Expone la cola de pagos sin conexión y mantiene la sincronización automática activa mientras la app
 // esté abierta: al recuperar señal, y cada 20s de respaldo por si el navegador no avisa el evento "online".
 export function usePaymentQueue() {
-  const [items, setItems] = useState<QueuedPayment[]>(() => listQueue())
+  const [items, setItems] = useState<QueuedPayment[]>([])
+  const refresh = () => { void listQueue().then(setItems) }
 
   useEffect(() => {
-    const refresh = () => setItems(listQueue())
+    refresh()
     const unsubscribe = subscribeQueue(refresh)
     void syncPaymentQueue()
 
