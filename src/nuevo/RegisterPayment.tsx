@@ -5,7 +5,7 @@ import { Check } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { money0, initials, avatarColor } from './lib'
 import { useAuth } from '@/contexts/AuthContext'
-import { shareReceipt } from '@/lib/receiptDoc'
+import { openReceiptPrintTab, shareReceipt, type ReceiptDocInput } from '@/lib/receiptDoc'
 
 // Registrar pago de la maqueta: tarjeta del cliente, monto de la siguiente cuota sin
 // pagar, pildoras de metodo y Confirmar pago. Al confirmar, el formulario se reemplaza
@@ -189,6 +189,39 @@ export function RegisterPayment() {
     setPaidLabel(adv === null ? 'Cuota regular' : ADV_LABEL[adv])
     setSettled((data as any)?.loan_status === 'paid')
   }
+  // Mismo recibo para Compartir e Imprimir: un solo origen, sin duplicar el objeto.
+  // La cuota es la primera sin pagar antes del pago, salvo el abono a capital.
+  function receiptInput(): ReceiptDocInput {
+    const successType = adv === 'interes' ? 'interest' : adv === 'capital' ? 'principal' : 'regular'
+    return {
+      payment: {
+        receipt_number: receipt!,
+        payment_type: successType,
+        paid_at: new Date().toISOString(),
+        status: 'active',
+        principal_amount: preview.capital,
+        interest_amount: preview.interes,
+        late_fee_amount: preview.mora,
+        total_amount: payTotal,
+        pending_principal_after: currentPrincipal - preview.capital,
+        next_due_date: null,
+        next_installment_amount: null,
+        payment_method: method,
+        installment_number: adv === 'capital' ? null : next?.number ?? null,
+        installment_total: adv === 'capital' ? null : total
+      },
+      businessName: business?.name ?? 'NEXCREDIT',
+      ownerName: business?.owner_name,
+      phone: business?.phone,
+      whatsapp: business?.whatsapp,
+      address: business?.address,
+      rnc: business?.rnc,
+      footer: business?.receipt_footer,
+      logoUrl: business?.logo_url,
+      clientName: clientQuery.data?.full_name ?? '',
+      loanNumber: loan?.loan_number ?? 0
+    }
+  }
 
   // La pantalla esperaba solo al préstamo y las cuotas, no al cliente: el nombre salía
   // como "—" mientras la consulta del cliente aún cargaba (visto en la prueba 2026-10-25).
@@ -228,41 +261,21 @@ export function RegisterPayment() {
           </div>
           <button
             onClick={async () => {
-              // Compartir como PDF real (mismo documento que el comprobante): la cuota
-              // es la primera sin pagar antes del pago, salvo el abono a capital.
-              const successType = adv === 'interes' ? 'interest' : adv === 'capital' ? 'principal' : 'regular'
-              await shareReceipt({
-                payment: {
-                  receipt_number: receipt,
-                  payment_type: successType,
-                  paid_at: new Date().toISOString(),
-                  status: 'active',
-                  principal_amount: preview.capital,
-                  interest_amount: preview.interes,
-                  late_fee_amount: preview.mora,
-                  total_amount: payTotal,
-                  pending_principal_after: currentPrincipal - preview.capital,
-                  next_due_date: null,
-                  next_installment_amount: null,
-                  payment_method: method,
-                  installment_number: adv === 'capital' ? null : next?.number ?? null,
-                  installment_total: adv === 'capital' ? null : total
-                },
-                businessName: business?.name ?? 'NEXCREDIT',
-                ownerName: business?.owner_name,
-                phone: business?.phone,
-                whatsapp: business?.whatsapp,
-                address: business?.address,
-                rnc: business?.rnc,
-                footer: business?.receipt_footer,
-                logoUrl: business?.logo_url,
-                clientName: clientQuery.data?.full_name ?? '',
-                loanNumber: loan?.loan_number ?? 0
-              })
+              await shareReceipt(receiptInput())
             }}
             className="block w-full rounded-xl bg-[#2563EB] py-3 text-center text-sm font-semibold text-white"
           >
             Compartir recibo
+          </button>
+          <button
+              onClick={() => {
+                // Mismo patrón que el modal de recibo: pestaña imprimible; si el
+                // navegador la bloquea, imprime la pantalla actual.
+                if (!openReceiptPrintTab(receiptInput())) window.print()
+              }}
+            className="block w-full rounded-xl bg-[var(--nc-soft)] py-3 text-center text-sm font-medium text-[var(--nc-text)]"
+        >
+            Imprimir recibo
           </button>
           <Link to="/" className="block rounded-xl bg-[var(--nc-soft)] py-3 text-center text-sm font-medium text-[var(--nc-text)]">Volver a inicio</Link>
         </div>
