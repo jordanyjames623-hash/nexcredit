@@ -1,17 +1,23 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
-}
+const ALLOWED_ORIGINS = ['https://capitalia-beta.vercel.app', 'http://localhost:5173']
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } })
+function corsHeaders(origin: string | null): Record<string, string> {
+  const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+  return {
+    'Access-Control-Allow-Origin': allow,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  }
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
+  const headers = corsHeaders(req.headers.get('origin'))
+  if (req.method === 'OPTIONS') return new Response('ok', { headers })
+
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
+
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405)
   let body: any
   try { body = await req.json() } catch { return json({ error: 'JSON inválido' }, 400) }
@@ -36,18 +42,18 @@ Deno.serve(async (req) => {
   if (memberErr || !member || !member.is_active || member.role !== 'owner') {
     return json({ error: 'Solo el propietario puede gestionar los backups' }, 403)
   }
-  const businessId = member.business_id
 
+  const businessId = member.business_id
   if (action === 'create_backup') {
     const backupType = body.backup_type ?? 'manual'
 
     const { data: jobId, error: startErr } = await asCaller.rpc('start_backup', { p_type: backupType })
-    if (startErr) return json({ error: startErr.message }, 400)
+    if (startErr) return json({ error: 'No se pudo iniciar el respaldo' }, 400)
 
     const { data: exportData, error: exportErr } = await asCaller.rpc('export_business_backup')
     if (exportErr) {
       await asCaller.rpc('fail_backup', { p_job_id: jobId, p_error: exportErr.message })
-      return json({ error: exportErr.message }, 400)
+      return json({ error: 'No se pudo generar el respaldo' }, 400)
     }
 
     const rowCounts = {
@@ -64,13 +70,13 @@ Deno.serve(async (req) => {
     })
     if (uploadErr) {
       await asCaller.rpc('fail_backup', { p_job_id: jobId, p_error: uploadErr.message })
-      return json({ error: uploadErr.message }, 400)
+      return json({ error: 'No se pudo guardar el respaldo' }, 400)
     }
 
     const { error: completeErr } = await asCaller.rpc('complete_backup', {
       p_job_id: jobId, p_size_bytes: fileBytes.byteLength, p_storage_path: storagePath, p_row_counts: rowCounts
     })
-    if (completeErr) return json({ error: completeErr.message }, 400)
+    if (completeErr) return json({ error: 'No se pudo completar el respaldo' }, 400)
 
     // Verificación inmediata: releer el archivo recién subido y comparar sus conteos.
     const { data: reDownload, error: reDownloadErr } = await admin.storage.from('backups').download(storagePath)
@@ -105,7 +111,7 @@ Deno.serve(async (req) => {
       expenses: (reparsed.expenses ?? []).length
     }
     const { data: result, error: verifyErr } = await asCaller.rpc('verify_backup', { p_job_id: job_id, p_reparsed_counts: reparsedCounts })
-    if (verifyErr) return json({ error: verifyErr.message }, 400)
+    if (verifyErr) return json({ error: 'No se pudo verificar el respaldo' }, 400)
     return json({ ok: true, result })
   }
 
