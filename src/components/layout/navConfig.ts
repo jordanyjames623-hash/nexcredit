@@ -55,7 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
 const OWNER_ONLY = ['/colaboradores', '/actividad', '/garantias']
 // El plan Básico solo ve Dashboard, Clientes, Préstamos, Pagos, Reportes (básicos), Calculadora y Configuración.
 // (La base de datos y las páginas también lo bloquean; esto solo evita mostrar enlaces que no aplican.)
-const BASIC_BLOCKED = ['/calendario', '/cobranza', '/rutas', '/gastos', '/solicitudes', '/comisiones', '/renovaciones', '/inteligencia', '/colaboradores', '/actividad', '/garantias']
+const BASIC_BLOCKED = ['/calendario', '/cobranza', '/gastos', '/solicitudes', '/comisiones', '/renovaciones', '/inteligencia', '/colaboradores', '/actividad', '/garantias']
 
 export function visibleGroups(isOwner: boolean, isBasic: boolean): NavGroup[] {
   return NAV_GROUPS
