@@ -106,9 +106,10 @@ export function ProPitchContent({ compact }: { compact?: boolean }) {
 
 export function UpgradeToProModal({ reason, onClose }: { reason: (typeof REASON_KEYS)[number]; onClose: () => void }) {
   const { data: limits } = usePlanLimits()
-  const business = reason === 'business_feature'
+  const { business, session } = useAuth()
+  const isBusinessFeature = reason === 'business_feature'
   return (
-    <Modal title={`Pasa a NEXCREDIT ${business ? 'Business' : 'Pro'}`} onClose={onClose} size="sm" flush>
+    <Modal title={isBusinessFeature ? 'Plan Business' : 'Pasa a NEXCREDIT Pro'} onClose={onClose} size="sm" flush>
       <button onClick={onClose} className="absolute right-3 top-3 z-10 rounded-full p-1.5 text-on-navy/70 transition-colors hover:bg-white/10 hover:text-on-navy" aria-label="Cerrar">
         <X size={18} />
       </button>
@@ -117,12 +118,21 @@ export function UpgradeToProModal({ reason, onClose }: { reason: (typeof REASON_
         <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-primary-fill to-primary-dark">
           <Sparkles size={22} className="text-white" />
         </div>
-        <p className="text-lg font-semibold text-on-navy">Pasa a NEXCREDIT {business ? 'Business' : 'Pro'}</p>
+        <p className="text-lg font-semibold text-on-navy">{isBusinessFeature ? 'Plan Business' : 'Pasa a NEXCREDIT Pro'}</p>
       </div>
 
       <div className="p-6">
         <p className="mb-4 text-sm text-content/80">{reasonText(reason, limits)}</p>
-        <ProPitchContent />
+        {isBusinessFeature ? (
+          <div>
+            <p className="mb-5 text-sm text-content/80">Este plan ya no está a la venta. Si necesitas esta función, escríbenos por WhatsApp.</p>
+            <a href={upgradeWhatsappLink('Business', business?.name, business?.owner_name, business ? PLAN_NAME_ES[business.subscription_plan] : null, session?.user.email)} target="_blank" rel="noopener noreferrer" className="btn-solid flex w-full items-center justify-center">
+              <MessageCircle size={16} className="mr-1.5" /> Escríbenos por WhatsApp
+            </a>
+          </div>
+        ) : (
+          <ProPitchContent />
+        )}
       </div>
     </Modal>
   )
