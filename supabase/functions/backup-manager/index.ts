@@ -42,8 +42,8 @@ Deno.serve(async (req) => {
   if (memberErr || !member || !member.is_active || member.role !== 'owner') {
     return json({ error: 'Solo el propietario puede gestionar los backups' }, 403)
   }
-
   const businessId = member.business_id
+  
   if (action === 'create_backup') {
     const backupType = body.backup_type ?? 'manual'
 
