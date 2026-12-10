@@ -36,7 +36,7 @@ export function PendingPaymentsIndicator() {
                         <p className="flex items-center gap-1 text-xs text-danger"><AlertTriangle size={12} aria-hidden="true" /> {i.error_message}</p>
                         <div className="flex gap-2">
                           <button onClick={() => void retryQueueItem(i.id)} className="text-xs font-medium text-primary hover:underline">Reintentar</button>
-                          <button onClick={()  => void removeFromQueue(i.id)} className="text-xs text-content-muted hover:text-danger">Descartar</button>
+                          <button onClick={() => void removeFromQueue(i.id)} className="text-xs text-content-muted hover:text-danger">Descartar</button>
                         </div>
                       </div>
                     ) : (
