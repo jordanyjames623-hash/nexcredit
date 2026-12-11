@@ -4,6 +4,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { Pencil, Trash2, Plus, KeyRound, Copy } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { money, shortDate } from '@/lib/format'
+import { ACTION_LABEL } from '@/lib/activityLabels'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/components/ui/Toast'
 import { Modal } from '@/components/ui/Modal'
@@ -34,11 +35,6 @@ const TAB_LABEL: Record<(typeof TABS)[number], string> = {
 }
 const PAYMENT_TYPE_LABEL: Record<string, string> = {
   regular: 'Cuota regular', principal: 'Abono a capital', interest: 'Interés', late_fee: 'Mora', custom: 'Personalizado'
-}
-const ACTION_LABEL: Record<string, string> = {
-  client_created: 'Cliente creado', client_updated: 'Cliente editado', client_deleted: 'Cliente eliminado',
-  loan_created: 'Préstamo creado', loan_updated: 'Préstamo editado',
-  payment_registered: 'Pago registrado', payment_voided: 'Pago anulado'
 }
 
 export function ClientDetail() {
