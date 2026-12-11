@@ -36,6 +36,7 @@ export function Commissions() {
   const [selected, setSelected] = useState<string>(session?.user.id ?? '')
   const [closeError, setCloseError] = useState<string | null>(null)
   const [closeMsg, setCloseMsg] = useState<string | null>(null)
+  const [confirmClose, setConfirmClose] = useState(false)
 
   const { data: collaborators } = useQuery({
     queryKey: ['collaborators-for-commissions'],
@@ -102,7 +103,7 @@ export function Commissions() {
 
   const alreadyClosed = Boolean(s && periodsQuery.data?.some((p) => p.period_start === s.period.from && p.period_end === s.period.to))
 
-    useEffect(() => { setCloseMsg(null); setCloseError(null) }, [period, viewingId])
+    useEffect(() => { setCloseMsg(null); setCloseError(null); setConfirmClose(false) }, [period, viewingId])
   const nextLevel = levels?.find((l) => s && l.min_points > s.valid_points)
   const pointsToNext = nextLevel && s ? Math.ceil(nextLevel.min_points - s.valid_points) : null
 
@@ -200,14 +201,24 @@ export function Commissions() {
               <div className="mt-4 border-t border-line pt-4">
                 {closeError && <p className="mb-2 text-sm text-danger">{closeError}</p>}
                 {closeMsg && <p className="mb-2 text-sm text-success-text">{closeMsg}</p>}
-                <button onClick={() => closePeriod.mutate()} disabled={closePeriod.isPending || alreadyClosed} className="btn-secondary">
-                  <Lock size={14} className="mr-1.5" /> {closePeriod.isPending ? 'Cerrando…' : 'Cerrar este período'}
-                </button>
-                <p className="mt-1.5 text-xs text-content-muted">{alreadyClosed ? `Este período ya está cerrado (${shortDate(s.period.from)} — ${shortDate(s.period.to)}).` : 'Congela estos números. No se puede cerrar el mismo período dos veces.'}</p>
-              </div>
-            )}
+                {confirmClose ? (
+                                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm text-content">¿Cerrar el período {shortDate(s.period.from)} — {shortDate(s.period.to)} con comisión final RD$ {money(s.final_commission)}? Esta acción no se puede deshacer.</span>
+                    <button onClick={() => { setConfirmClose(false); closePeriod.mutate() }} disabled={closePeriod.isPending} className="btn-solid">
+                      {closePeriod.isPending ? 'Cerrando…' : 'Sí, cerrar período'}
+                    </button>
+                    <button onClick={() => setConfirmClose(false)} className="btn-secondary">Cancelar</button>
+                                  </span>
+                ) : (
+                  <button onClick={() => setConfirmClose(true)} disabled={closePeriod.isPending || alreadyClosed} className="btn-secondary">
+                    <Lock size={14} className="mr-1.5" /> {closePeriod.isPending ? 'Cerrando…' : 'Cerrar este período'}
+                  </button>
+                                )}
+                                <p className="mt-1.5 text-xs text-content-muted">{alreadyClosed ? 'Este período ya está cerrado.' : 'Al cerrar, se guardan la comisión final y los ajustes.'}</p>
           </div>
 
+            )}
+          </div>
           {(periodsQuery.data?.length ?? 0) > 0 && (
             <div className="glass-card">
               <h2 className="ledger-rule px-5 py-3 text-sm font-semibold text-content">Períodos cerrados</h2>
