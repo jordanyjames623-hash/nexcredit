@@ -21,7 +21,7 @@ function rdDate(iso: string) {
 
 const ACTIONS = [
   { icon: DollarSign, color: '#2563EB', label: 'Nuevo préstamo', to: '/prestamos/nuevo' },
-  { icon: CreditCard, color: '#F59E0B', label: 'Registrar pago', to: '/prestamos' },
+  { icon: CreditCard, color: '#F59E0B', label: 'Registrar pago', to: '/registrar-pago' },
   { icon: UserPlus, color: '#22C55E', label: 'Nuevo cliente', to: '/clientes/nuevo' },
   { icon: Calculator, color: '#EF4444', label: 'Calculadora', to: '/calculadora' }
 ]
