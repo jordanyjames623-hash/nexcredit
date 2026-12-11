@@ -92,6 +92,12 @@ export function Loans() {
     return { ...l, inst, total, paidCount, next, overdueList, kind }
   }).sort((a, b) => b.loan_number - a.loan_number)
 
+  const counts: Record<Filter, number> = {
+    all: rows.length,
+    ok: rows.filter((r) => r.kind === 'ok').length,
+    late: rows.filter((r) => r.kind === 'late').length,
+    paid: rows.filter((r) => r.kind === 'paid').length
+  }
   const filtered = rows.filter((r) => {
     if (filter !== 'all' && r.kind !== filter) return false
     if (!needle) return true
@@ -113,7 +119,7 @@ export function Loans() {
         {FILTERS.map((f) => (
           <button key={f.v} onClick={() => setFilter(f.v)}
             className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${filter === f.v ? 'bg-[#60A5FA] text-[#0B1120]' : 'bg-[var(--nc-card)] text-[var(--nc-muted)]'}`}>
-            {f.l}
+            {f.l} ({counts[f.v]})
           </button>
         ))}
       </div>
