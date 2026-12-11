@@ -266,7 +266,7 @@ export function LoanDetail() {
         <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4 text-sm sm:grid-cols-4">
           <InfoField label="Tasa" value={`${loan.interest_rate}%`} />
           <InfoField label="Tipo" value={TYPE_LABEL[loan.loan_type] ?? loan.loan_type} />
-          <InfoField label="Plazo" value={loan.term_installments ? `${loan.term_installments} cuotas` : '—'} />
+          <InfoField label="Plazo" value={loan.term_installments ? `${loan.term_installments} cuotas` : loan.loan_type === 'interest_only' ? 'Solo intereses' : '—'} />
           <InfoField label="Frecuencia" value={FREQ_LABEL[loan.frequency] ?? loan.frequency} />
           <InfoField label="Fecha inicio" value={shortDate(loan.start_date)} />
           <InfoField label="Próximo pago" value={shortDate((installmentsQuery.data ?? []).find((i) => i.effective_status !== 'paid')?.due_date ?? null)} />
