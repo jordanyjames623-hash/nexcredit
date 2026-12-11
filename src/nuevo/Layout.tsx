@@ -131,7 +131,7 @@ export function Layout() {
       {sheet && (
         <Sheet title="Acciones" onClose={() => setSheet(false)}>
           <SheetLink to="/prestamos/nuevo" icon={<DollarSign size={16} />} color="#2563EB" label="Nuevo préstamo" onClick={() => setSheet(false)} />
-          <SheetLink to="/prestamos" icon={<CreditCard size={16} />} color="#F59E0B" label="Registrar pago" onClick={() => setSheet(false)} />
+          <SheetLink to="/registrar-pago" icon={<CreditCard size={16} />} color="#F59E0B" label="Registrar pago" onClick={() => setSheet(false)} />
           <SheetLink to="/clientes/nuevo" icon={<UserPlus size={16} />} color="#22C55E" label="Nuevo cliente" onClick={() => setSheet(false)} />
           <SheetLink to="/calculadora" icon={<Calculator size={16} />} color="#EF4444" label="Calculadora" onClick={() => setSheet(false)} />
         </Sheet>
