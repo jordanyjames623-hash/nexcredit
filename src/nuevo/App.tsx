@@ -15,6 +15,7 @@ import { Loans } from './Loans'
 import { Clients } from './Clients'
 import { Payments } from './Payments'
 import { RegisterPayment } from './RegisterPayment'
+import { SelectLoanForPayment } from './SelectLoanForPayment'
 import { Calculator } from './Calculator'
 import { NewLoanSimple } from './NewLoanSimple'
 import { NewClient } from './NewClient'
@@ -74,6 +75,7 @@ export default function NuevoApp() {
           <Route path="/clientes" element={<Clients />} />
           <Route path="/clientes/nuevo" element={<NewClient />} />
           <Route path="/pagos" element={<Payments />} />
+          <Route path="/registrar-pago" element={<SelectLoanForPayment />} />
           <Route path="/registrar-pago/:loanId" element={<RegisterPayment />} />
           <Route path="/calculadora" element={<Calculator />} />
           <Route path="/configuracion" element={<Settings />} />
