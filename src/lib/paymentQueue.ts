@@ -197,20 +197,35 @@ export function subscribeQueue(callback: () => void): () => void {
   return () => { window.removeEventListener(EVENT, callback); window.removeEventListener('storage', callback) }
 }
 
+// Candado en memoria: leer-modificar-escribir la cola es atómico por operación,
+// para que sincronizar no pise un pago recién encolado (ni al revés).
+let writeChain: Promise<unknown> = Promise.resolve()
+function withQueueLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = writeChain.then(fn, fn)
+  writeChain = run.catch(() => {})
+  return run
+}
+
 export async function enqueuePayment(item: Omit<QueuedPayment, 'id' | 'status' | 'queued_at'>): Promise<string> {
-  const id = crypto.randomUUID()
-  const items = await read()
-  items.push({ ...item, id, status: 'pending', queued_at: new Date().toISOString(), user_id: currentIdentity.userId ?? undefined, business_id: currentIdentity.businessId ?? undefined })
-  await write(items)
-  return id
+  return withQueueLock(async () => {
+    const id = crypto.randomUUID()
+    const items = await read()
+    items.push({ ...item, id, status: 'pending', queued_at: new Date().toISOString(), user_id: currentIdentity.userId ?? undefined, business_id: currentIdentity.businessId ?? undefined })
+    await write(items)
+    return id
+  })
 }
 
 export async function removeFromQueue(id: string): Promise<void> {
-  await write((await read()).filter((i) => i.id !== id))
+  await withQueueLock(async () => {
+    await write((await read()).filter((i) => i.id !== id))
+  })
 }
 
 async function patchQueue(id: string, patch: Partial<QueuedPayment>): Promise<void> {
-  await write((await read()).map((i) => (i.id === id ? { ...i, ...patch } : i)))
+  await withQueueLock(async () => {
+    await write((await read()).map((i) => (i.id === id ? { ...i, ...patch } : i)))
+  })
 }
 
 // Un fallo de red (sin respuesta del servidor) se reintenta solo; un error que el servidor sí alcanzó
@@ -222,7 +237,10 @@ function isNetworkError(error: unknown): boolean {
   // recibe el código por defecto P0001). Si no hay código, la petición nunca llegó a responder — da igual
   // cómo lo describa el navegador: Chrome dice "Failed to fetch", Firefox "NetworkError…", Safari solo
   // "Load failed" (sin la palabra "network" ni "fetch"), así que no conviene depender del texto.
-  return !(error as any)?.code
+  const code = (error as any)?.code
+  // PGRST301/302 = sesión/JWT expirado al reconectar: transitorio, se reintenta
+  // con la sesión renovada en vez de marcarse como fallo definitivo.
+  return !code || code === 'PGRST301' || code === 'PGRST302'
 }
 
 let syncing = false
@@ -261,13 +279,9 @@ export async function syncPaymentQueue(): Promise<void> {
       }
     }
     if (anySynced) {
-      queryClient.invalidateQueries({ queryKey: ['loan'] })
-      queryClient.invalidateQueries({ queryKey: ['loan-installments'] })
-      queryClient.invalidateQueries({ queryKey: ['loan-payments'] })
-      queryClient.invalidateQueries({ queryKey: ['loans'] })
-      queryClient.invalidateQueries({ queryKey: ['client'] })
-      queryClient.invalidateQueries({ queryKey: ['summary'] })
-      queryClient.invalidateQueries({ queryKey: ['route-balance'] })
+      // Refresco total: las pantallas actuales usan llaves nuevo_* y las viejas
+      // ya no cubren tablero, insignias ni listas.
+      void queryClient.invalidateQueries()
     }
   } finally {
     syncing = false
