@@ -21,12 +21,36 @@ export function Login() {
   const [busy, setBusy] = useState(false)
   // SEC-007: si la cuenta tiene un factor TOTP verificado, tras la contraseña se pide el código.
   const [challengeFactorId, setChallengeFactorId] = useState<string | null>(null)
+  const [pendingAccess, setPendingAccess] = useState<{ userId: string; role: Role } | null>(null)
   const { session, signOut } = useAuth()
 
   // Verifica que el rol real de la cuenta coincida con el elegido y, si la cuenta
   // tiene un factor TOTP verificado, pide el segundo código. Devuelve true solo si
   // ya se puede entrar sin más pasos.
-  async function verifyAccess(userId: string, expectedRole: Role): Promise<boolean> {
+  async function verifyAccess(userId: string, expectedRole: Role, afterMfa = false): Promise<boolean> {
+    // Primero el segundo factor: con la guarda AAL2 en el servidor, una sesión
+    // aal1 puede no ver su membresía, así que el código se pide antes de
+    // consultar el rol. El rol se verifica ya con la sesión elevada a aal2.
+    if (!afterMfa) {
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      if (!aal) {
+        await signOut()
+        setError('No se pudo verificar el segundo factor. Intenta de nuevo.')
+        return false
+      }
+      if (aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+        const factorId = await getVerifiedTotpFactorId()
+        if (!factorId) {
+          await signOut()
+          setError('Tu cuenta exige un segundo factor, pero no se encontró ninguno activo. Intenta de nuevo.')
+          return false
+        }
+        setPendingAccess({ userId, role: expectedRole })
+        setChallengeFactorId(factorId)
+        return false
+      }
+    }
+
     const { data: member, error: memberError } = await supabase
       .from('business_members')
       .select('role')
@@ -47,25 +71,6 @@ export function Login() {
           ? 'Esta cuenta es de un colaborador, no de un propietario. Selecciona "Soy Colaborador" para entrar.'
           : 'Esta cuenta es de un propietario, no de un colaborador. Selecciona "Soy Propietario / Administrador" para entrar.'
       )
-      return false
-    }
-
-    // SEC-007: la contraseña y el rol son correctos; si la cuenta tiene un factor TOTP
-    // verificado, el segundo código es obligatorio antes de entrar.
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-    if (!aal) {
-      await signOut()
-      setError('No se pudo verificar el segundo factor. Intenta de nuevo.')
-      return false
-    }
-    if (aal.nextLevel === 'aal2') {
-      const factorId = await getVerifiedTotpFactorId()
-      if (!factorId) {
-        await signOut()
-        setError('Tu cuenta exige un segundo factor, pero no se encontró ninguno activo. Intenta de nuevo.')
-        return false
-      }
-      setChallengeFactorId(factorId)
       return false
     }
 
@@ -137,10 +142,18 @@ export function Login() {
           <p className="mb-8 text-sm text-on-navy/60">Verificación en dos pasos.</p>
           <MfaChallenge
             factorId={challengeFactorId}
-            onVerified={() => navigate('/', { replace: true })}
+            onVerified={async () => {
+              const pending = pendingAccess
+              setChallengeFactorId(null)
+              setPendingAccess(null)
+              if (pending && (await verifyAccess(pending.userId, pending.role, true))) {
+                navigate('/', { replace: true })
+              }
+            }}
             onCancel={async () => {
               await signOut()
               setChallengeFactorId(null)
+              setPendingAccess(null)
               setPassword('')
             }}
           />
