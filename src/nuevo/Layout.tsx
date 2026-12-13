@@ -7,6 +7,9 @@ import { useAuth } from '@/contexts/AuthContext'
 import { GlobalSearch } from '@/components/layout/GlobalSearch'
 import { visibleGroups, flatNav } from '@/components/layout/navConfig'
 import { Splash } from './Splash'
+import { OfflineBanner } from '@/components/OfflineBanner'
+import { PendingPaymentsIndicator } from '@/components/PendingPaymentsIndicator'
+import { syncPaymentQueue } from '@/lib/paymentQueue'
 import { applyTheme, getTheme } from './theme'
 
 // Armazon de la maqueta interactiva: columna centrada, barra inferior con Inicio |
@@ -55,6 +58,14 @@ export function Layout() {
   // pintar; esto lo reafirma si algo lo perdio).
   useEffect(() => { applyTheme(getTheme()) }, [])
 
+  // Pagos encolados sin conexión: sincronizar al abrir y cada vez que vuelve la señal.
+  useEffect(() => {
+    void syncPaymentQueue()
+    const onOnline = () => { void syncPaymentQueue() }
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [])
+
   // La fila "Ver la intro animada de nuevo" de Mas dispara este evento.
   useEffect(() => {
     const h = () => setShowSplash(true)
@@ -81,6 +92,8 @@ export function Layout() {
   return (
     <div className="min-h-dvh bg-[var(--nc-bg)] text-[var(--nc-text)]">
       {showSplash && <Splash onDone={closeSplash} />}
+      <OfflineBanner />
+      <PendingPaymentsIndicator />
 
       <div className="mx-auto min-h-dvh w-full max-w-[480px] px-4 pb-48 pt-[max(1.25rem,env(safe-area-inset-top))] md:max-w-3xl lg:max-w-5xl">
         {/* Las pantallas de Mas se descargan bajo demanda (lazy): sin este Suspense, al
