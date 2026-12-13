@@ -205,6 +205,12 @@ export function RegisterPayment() {
         late_fee_amount: preview.mora,
         total_amount: payTotal,
         pending_principal_after: currentPrincipal - preview.capital,
+        // Total por cobrar tras el pago (capital + interés + mora de las cuotas sin
+        // pagar). Solo intereses: la cuota se mueve y el total no baja. Abono a
+        // capital: las cuotas se recalculan en el servidor, no se muestra estimado.
+        pending_total_after: adv === 'capital' ? null
+          : adv === 'interes' ? totalPendingAll
+          : Math.max(0, totalPendingAll - payTotal),
         next_due_date: null,
         next_installment_amount: null,
         payment_method: method,
