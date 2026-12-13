@@ -16,6 +16,10 @@ export const supabase = createClient(url, anonKey, {
   }
 })
 
+// Para clientes aislados de reautenticación (sin tocar la sesión principal).
+export const supabaseUrl = url
+export const supabaseAnonKey = anonKey
+
 /**
  * Llama a las Edge Functions críticas (collaborators-admin, critical-actions).
  * Estas exigen reautenticación con contraseña; nunca se llaman sin conexión.
