@@ -70,6 +70,11 @@ Deno.serve(async (req) => {
     subsByBiz.set(s.business_id, arr)
   }
 
+  // Entregas ya hechas en una sola consulta (antes una por cuota y suscripción).
+  const { data: delivered } = await supabase.from('push_deliveries')
+    .select('business_id, user_id, loan_id, installment_number, kind').in('business_id', bizIds)
+  const deliveredKeys = new Set((delivered ?? []).map((d) => `${d.business_id}:${d.user_id}:${d.loan_id}:${d.installment_number}:${d.kind}`))
+
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE)
   let sent = 0, skipped = 0, failed = 0
   for (const item of items) {
@@ -88,10 +93,7 @@ Deno.serve(async (req) => {
       const canSeeAll = member.role === 'owner' || perms['loans.view_all'] === true
       if (!canSeeAll && loan.assigned_to !== sub.user_id) { skipped++; continue }
       if (!/^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|push\.apple\.com|services\.mozilla\.com|notify\.windows\.com)\//.test(sub.endpoint)) { skipped++; continue }
-      const { data: existing } = await supabase.from('push_deliveries').select('id')
-        .eq('business_id', item.business_id).eq('user_id', sub.user_id)
-        .eq('loan_id', item.loan_id).eq('installment_number', item.number).eq('kind', item.kind).maybeSingle()
-      if (existing) { skipped++; continue }
+      if (deliveredKeys.has(`${item.business_id}:${sub.user_id}:${item.loan_id}:${item.number}:${item.kind}`)) { skipped++; continue }
       try {
         await webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
@@ -102,6 +104,12 @@ Deno.serve(async (req) => {
         sent++
       } catch (e) {
         failed++
+        // 404/410: la suscripción murió (app desinstalada o permiso revocado);
+        // se borra para no reintentarla cada día.
+        const statusCode = (e as { statusCode?: number })?.statusCode
+        if (statusCode === 404 || statusCode === 410) {
+          await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
+        }
         await supabase.from('push_deliveries').insert({ business_id: item.business_id, user_id: sub.user_id, loan_id: item.loan_id, installment_number: item.number, kind: item.kind, status: 'failed', error: e instanceof Error ? e.message : String(e) })
       }
     }
