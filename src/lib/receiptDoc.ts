@@ -1,4 +1,6 @@
 // Recibo imprimible y en PDF: un solo origen para "Imprimir / PDF" y "Compartir".
+// El HTML de imprimir es estilo ticket (papel térmico 58/80 mm, blanco y negro,
+// sin fondos de color) para impresoras Bluetooth de recibos; el PDF conserva el diseño.
 //
 // El PDF se ve como la previa de la app: factura PEQUEÑA (no hoja carta), con el
 // encabezado azul noche, el logo en círculo y los mismos colores del recibo
@@ -116,22 +118,22 @@ export function buildReceiptHtml(input: ReceiptDocInput): string {
   const initial = (input.businessName || 'C').charAt(0).toUpperCase()
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     `<title>Recibo #${p.receipt_number} — ${esc(input.clientName)}</title>` +
-    '<style>body{margin:0;background:#eef2f8;color:#0b1b33;font-family:system-ui,-apple-system,sans-serif}' +
-    '.card{max-width:340px;margin:24px auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 10px 28px -14px rgb(20 60 130 / .25)}' +
-    '.head{background:#0a1a3a;color:#eaf1ff;text-align:center;padding:20px 16px 16px}' +
-    '.head .logo{width:48px;height:48px;border-radius:50%;object-fit:cover;margin:0 auto 12px;display:block;box-shadow:0 0 0 2px rgb(255 255 255 / .25)}' +
-    '.head .init{width:48px;height:48px;border-radius:50%;background:#2563eb;color:#fff;font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;box-shadow:0 0 0 2px rgb(255 255 255 / .25)}' +
-    '.head h1{font-size:17px;margin:0}.head p{font-size:11px;color:#c7d3e8;margin:2px 0}' +
-    '.body{padding:16px 20px 20px}' +
-    '.title{text-align:center;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#1e40af;font-weight:700;margin:2px 0 4px}' +
-    '.voided{margin:10px 0;padding:10px;background:#fee2e2;color:#b91c1c;text-align:center;font-weight:700;font-size:13px;border-radius:8px}' +
-    '.meta{display:flex;justify-content:space-between;font-size:11px;color:#5b6b85;border-bottom:1px solid #d2ddee;padding:8px 0}' +
-    '.rows{padding:10px 0}.rows p{font-size:13px;margin:6px 0}.rows span{color:#5b6b85}' +
-    '.split{border-top:1px solid #d2ddee;padding:10px 0}.split div{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}' +
-    '.total{display:flex;justify-content:space-between;align-items:center;padding:10px 0;font-size:18px;font-weight:700;color:#0b7a54}' +
-    '.foot{border-top:1px solid #d2ddee;padding-top:10px;font-size:11px;color:#5b6b85}.foot p{margin:3px 0}' +
+    '<style>body{margin:0;background:#eef2f8;color:#000;font-family:system-ui,-apple-system,sans-serif}' +
+    '.card{max-width:76mm;margin:24px auto;background:#fff;box-shadow:0 10px 28px -14px rgb(20 60 130 / .25);padding:14px 12px 16px;box-sizing:border-box}' +
+    '.head{text-align:center}' +
+    '.head .logo{width:44px;height:44px;border-radius:50%;object-fit:cover;margin:0 auto 8px;display:block;filter:grayscale(1)}' +
+    '.head .init{width:44px;height:44px;border-radius:50%;border:2px solid #000;color:#000;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 8px;box-sizing:border-box}' +
+    '.head h1{font-size:16px;margin:0}.head p{font-size:11px;margin:2px 0}' +
+    '.title{text-align:center;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:700;margin:12px 0 4px;border-top:1px dashed #000;padding-top:10px}' +
+    '.voided{margin:10px 0;padding:8px;border:2px solid #000;text-align:center;font-weight:700;font-size:13px}' +
+    '.meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;border-bottom:1px dashed #000;padding:8px 0}' +
+    '.rows{padding:8px 0}.rows p{font-size:12.5px;margin:5px 0;word-break:break-word}.rows span{font-weight:600}' +
+    '.split{border-top:1px dashed #000;padding:8px 0}.split div{display:flex;justify-content:space-between;font-size:12.5px;padding:2px 0}' +
+    '.total{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:8px 0;font-size:16px;font-weight:800}' +
+    '.foot{padding-top:8px;font-size:11.5px}.foot p{margin:3px 0;word-break:break-word}' +
     '.actions{margin:18px 0 4px;text-align:center}.actions button{background:#2563eb;color:#fff;border:0;border-radius:10px;padding:12px 24px;font-size:15px;font-weight:600}' +
-    '@media print{body{background:#fff}.card{margin:0;box-shadow:none}.actions{display:none}}</style></head><body><div class="card">' +
+    '@page{margin:0}' +
+    '@media print{body{background:#fff}.card{margin:0;box-shadow:none;max-width:none;width:100%}.actions{display:none}}</style></head><body><div class="card">' +
     '<div class="head">' +
     (input.logoUrl ? `<img class="logo" src="${esc(input.logoUrl)}" alt="">` : `<div class="init">${esc(initial)}</div>`) +
     `<h1>${esc(input.businessName)}</h1>` +
