@@ -64,8 +64,10 @@ Deno.serve(async (req) => {
   if (!document_id || typeof document_id !== 'string') return json({ error: 'Falta la cédula' }, 400)
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+  // cf-connecting-ip la pone Cloudflare y es la IP real; el último elemento de
+  // X-Forwarded-For puede ser un proxy compartido y bloquear a todos.
   const forwarded = req.headers.get('x-forwarded-for')
-  const unlockIp = forwarded ? forwarded.split(',').pop()!.trim() : (req.headers.get('cf-connecting-ip') ?? 'unknown')
+  const unlockIp = req.headers.get('cf-connecting-ip') ?? (forwarded ? forwarded.split(',').pop()!.trim() : 'unknown')
   const { data: ipOk } = await admin.rpc('check_portal_unlock_ip_limit', { p_ip: unlockIp })
   if (ipOk === false) return json({ ok: true })
   const { data, error } = await admin.rpc('generate_portal_unlock_code', { p_document_id: document_id })
