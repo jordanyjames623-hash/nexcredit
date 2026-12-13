@@ -46,7 +46,7 @@ const PRESET_DESCRIPTIONS: Record<PresetId, string> = {
 
 const PRESET_PERMISSIONS: Record<PresetId, string[]> = {
   gerente: PERMISSION_KEYS.map((p) => p.key),
-  contable: ['expenses.view', 'expenses.view_all', 'routes.view_all', 'cash_sessions.view_all', 'ruteo.view_all', 'reports.view_all', 'loans.view_all'],
+  contable: ['read_only', 'expenses.view', 'expenses.view_all', 'routes.view_all', 'cash_sessions.view_all', 'ruteo.view_all', 'reports.view_all', 'loans.view_all'],
   cobrador: ['routes.view', 'ruteo.open', 'expenses.view'],
     personalizado: [],
 }
@@ -174,7 +174,8 @@ function NewCollaboratorForm({ onDone }: { onDone: () => void }) {
     // Un gerente solo puede conceder los permisos que él mismo tiene.
     const next: Record<string, boolean> = {}
     PRESET_PERMISSIONS[id].forEach((k) => {
-      if (isOwner || hasPermission(k)) next[k] = true
+      // read_only es un marcador de rol, no un permiso que el gerente deba tener.
+      if (k === 'read_only' || isOwner || hasPermission(k)) next[k] = true
     })
     setPermissions(next)
   }
