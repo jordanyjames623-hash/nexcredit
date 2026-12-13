@@ -446,7 +446,8 @@ function CreateClosePassword() {
       const { error } = await supabase.rpc('close_cash_session', {
         p_session_id: session.id,
         p_delivered_amount: Number(delivered || 0),
-        p_difference_reason: reason.trim() || null
+        p_difference_reason: reason.trim() || null,
+        p_close_password: password
       })
       if (error) throw error
     },
