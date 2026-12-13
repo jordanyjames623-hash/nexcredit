@@ -17,7 +17,7 @@ type ContractRow = {
 type ClientRow = { id: string; full_name: string; document_id: string | null; phone: string | null; address: string | null }
 type LoanRow = { id: string; loan_number: number; client_id: string; principal: number; interest_rate: number; term_installments: number | null; frequency: string }
 type BusinessInfo = { name: string; owner_name: string | null; rnc: string | null; address: string | null; phone: string | null }
-type Terms = { monto: number; tasa: number; plazo: number; frecuencia: string }
+type Terms = { monto: number; tasa: number; plazo: number; frecuencia: string; totalPagar?: number; cuotaReal?: number }
 
 const FREQ_LABEL: Record<string, string> = { weekly: 'semanal', biweekly: 'quincenal', monthly: 'mensual' }
 const TYPE_LABEL: Record<string, string> = { legal: 'Legal', informal: 'Informal' }
@@ -37,14 +37,18 @@ function buildLegalBody(b: BusinessInfo, c: ClientRow, t: Terms, fecha: string) 
   const cedula = c.document_id ? `, cédula ${c.document_id}` : ''
   const domicilioCliente = c.address ? `, con domicilio en ${c.address}` : ''
   const telefonoCliente = c.phone ? `, teléfono ${c.phone}` : ''
-  const cuota = t.plazo > 0 ? Math.round((t.monto * (1 + t.tasa / 100) / t.plazo) * 100) / 100 : 0
+  const totalPagar = t.totalPagar ?? t.monto * (1 + t.tasa / 100)
+  const cuota = t.cuotaReal ?? (t.plazo > 0 ? Math.round((totalPagar / t.plazo) * 100) / 100 : 0)
+  const interesTexto = t.totalPagar !== undefined
+    ? `un interés total de RD$ ${money0(totalPagar - t.monto)}`
+    : `una tasa de ${t.tasa}% por todo el plazo del préstamo`
   return `CONTRATO DE PRÉSTAMO DE DINERO
 
 En la República Dominicana, a ${fecha}, comparecen: EL PRESTAMISTA, ${prestamista}${domicilioPrestamista}; y EL PRESTATARIO, ${c.full_name}${cedula}${domicilioCliente}${telefonoCliente}. Ambas partes, con capacidad legal para contratar, acuerdan lo siguiente:
 
 PRIMERA: OBJETO Y ENTREGA. EL PRESTAMISTA entrega en este acto a EL PRESTATARIO, quien declara recibir conforme, la suma de RD$ ${money0(t.monto)}, en calidad de préstamo de dinero.
 
-SEGUNDA: INTERÉS. Sobre el capital prestado se aplica una tasa de ${t.tasa}% por todo el plazo del préstamo, para un total a pagar de RD$ ${money0(t.monto * (1 + t.tasa / 100))}.
+SEGUNDA: INTERÉS. Sobre el capital prestado se aplica ${interesTexto}, para un total a pagar de RD$ ${money0(totalPagar)}.
 
 TERCERA: PLAZO Y FORMA DE PAGO. EL PRESTATARIO pagará en ${t.plazo} cuotas ${FREQ_LABEL[t.frecuencia] ?? t.frecuencia}es de RD$ ${money0(cuota)} cada una, en las fechas que se establezcan en el plan de pagos que forma parte de este contrato.
 
@@ -66,12 +70,13 @@ EL PRESTATARIO: ___________________________`}
 
 function buildInformalBody(b: BusinessInfo, c: ClientRow, t: Terms, fecha: string) {
   const cedula = c.document_id ? `, cédula ${c.document_id}` : ''
-  const cuota = t.plazo > 0 ? Math.round((t.monto * (1 + t.tasa / 100) / t.plazo) * 100) / 100 : 0
+  const totalPagar = t.totalPagar ?? t.monto * (1 + t.tasa / 100)
+  const cuota = t.cuotaReal ?? (t.plazo > 0 ? Math.round((totalPagar / t.plazo) * 100) / 100 : 0)
   return `ACUERDO DE PRÉSTAMO ENTRE PARTICULARES
 
 En la República Dominicana, a ${fecha}, ${b.name} (EL PRESTAMISTA) entrega a ${c.full_name}${cedula} (EL PRESTATARIO) la suma de RD$ ${money0(t.monto)} en calidad de préstamo.
 
-EL PRESTATARIO se compromete a devolver RD$ ${money0(t.monto * (1 + t.tasa / 100))} en ${t.plazo} cuotas ${FREQ_LABEL[t.frecuencia] ?? t.frecuencia}es de RD$ ${money0(cuota)} cada una.
+EL PRESTATARIO se compromete a devolver RD$ ${money0(totalPagar)} en ${t.plazo} cuotas ${FREQ_LABEL[t.frecuencia] ?? t.frecuencia}es de RD$ ${money0(cuota)} cada una.
 
 En caso de atraso, se aplicará el cargo por mora acostumbrado por EL PRESTAMISTA. EL PRESTATARIO puede adelantar pagos en cualquier momento.
 
@@ -147,10 +152,30 @@ export function Contracts() {
   const selectedLoan = loans.find((l) => l.id === loanId) ?? null
   const clientLoans = loans.filter((l) => l.client_id === clientId)
 
+  // Con préstamo elegido, el contrato usa las cuotas reales del plan de pagos
+  // (total, cantidad y valor de cuota), no la fórmula monto × (1 + tasa): un
+  // préstamo por cuota, francés o solo-intereses tiene otros montos reales.
+  const loanTermsQuery = useQuery({
+    queryKey: ['nuevo_contract_loan_terms', loanId],
+    enabled: !!loanId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('installment_details')
+        .select('number, principal_due, interest_due')
+        .eq('loan_id', loanId)
+        .order('number')
+      if (error) throw error
+      return data as { number: number; principal_due: number; interest_due: number }[]
+    }
+  })
+  const loanInstallments = loanTermsQuery.data ?? []
+  const loanTotalPagar = loanInstallments.reduce((s, i) => s + Number(i.principal_due) + Number(i.interest_due), 0)
+  const loanCuotaReal = loanInstallments.length > 0 ? Number(loanInstallments[0].principal_due) + Number(loanInstallments[0].interest_due) : undefined
+
   const terms: Terms = selectedLoan
-    ? { monto: Number(selectedLoan.principal), tasa: Number(selectedLoan.interest_rate), plazo: selectedLoan.term_installments ?? Number(plazo || 0), frecuencia: selectedLoan.frequency }
+    ? { monto: Number(selectedLoan.principal), tasa: Number(selectedLoan.interest_rate), plazo: loanInstallments.length, frecuencia: selectedLoan.frequency, totalPagar: loanTotalPagar, cuotaReal: loanCuotaReal }
     : { monto: Number(monto || 0), tasa: Number(tasa || 0), plazo: Number(plazo || 0), frecuencia }
-  const termsValid = terms.monto > 0 && terms.tasa >= 0 && terms.plazo >= 1
+  const termsValid = terms.monto > 0 && terms.tasa >= 0 && terms.plazo >= 1 && (!selectedLoan || loanTotalPagar > 0)
   const previewBody = selectedClient && business && termsValid
     ? (ctype === 'legal' ? buildLegalBody(business, selectedClient, terms, fechaHoy()) : buildInformalBody(business, selectedClient, terms, fechaHoy()))
     : null
