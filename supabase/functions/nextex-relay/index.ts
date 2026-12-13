@@ -50,12 +50,15 @@ function json(status: number, body: Record<string, unknown>, headers: Record<str
 // su IP pública). Se toma el ÚLTIMO elemento de X-Forwarded-For (el agregado por el
 // gateway); el primero lo puede falsificar el cliente (SEC-013). Si no viene ninguna,
 // usa la que el frontend haya mandado, si la hay.
-function clientIp(req: Request, fallback: unknown): string | null {
-  const forwarded = req.headers.get('x-forwarded-for')
-  if (forwarded) return forwarded.split(',').pop()!.trim()
+function clientIp(req: Request): string | null {
+  // cf-connecting-ip la pone Cloudflare y es la IP real; luego el ÚLTIMO elemento
+  // de X-Forwarded-For (el agregado por el gateway; el primero es falsificable).
+  // Nunca se acepta una IP enviada por el cliente en el cuerpo.
   const direct = req.headers.get('cf-connecting-ip') ?? req.headers.get('x-real-ip')
   if (direct) return direct.trim()
-  return typeof fallback === 'string' && fallback.trim() ? fallback.trim() : null
+  const forwarded = req.headers.get('x-forwarded-for')
+  if (forwarded) return forwarded.split(',').pop()!.trim()
+  return null
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -72,13 +75,15 @@ Deno.serve(async (req: Request) => {
     console.error('[nextex-relay] NEXTEX_SITE_KEY no configurado en los secrets de la función.')
     return json(500, { ok: false, error: 'server_misconfigured' }, headers)
   }
-  const contentLength = Number(req.headers.get('content-length') ?? '0')
-  if (contentLength > 8192) return json(413, { ok: false, error: 'payload_too_large' }, headers)
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
+  // Límite de tamaño sobre el cuerpo real leído: content-length se puede omitir
+  // con Transfer-Encoding chunked y el chequeo anterior no lo veía.
+  const rawBody = await req.text()
+  if (rawBody.length > 8192) return json(413, { ok: false, error: 'payload_too_large' }, headers)
   let body: unknown
   try {
-    body = await req.json()
+    body = JSON.parse(rawBody)
   } catch {
     return json(400, { ok: false, error: 'invalid_json' }, headers)
   }
@@ -106,12 +111,12 @@ Deno.serve(async (req: Request) => {
     if (typeof payload.event_type !== 'string' || !payload.event_type.trim()) {
       return json(400, { ok: false, error: 'invalid_event_type' }, headers)
     }
-    const vigiaIp = clientIp(req, payload.ip) ?? 'unknown'
+    const vigiaIp = clientIp(req) ?? 'unknown'
     const { data: vigiaAllowed } = await admin.rpc('check_api_rate_limit', { p_key: 'relay-vigia:' + vigiaIp, p_limit: 30, p_window_seconds: 60 })
     if (vigiaAllowed === false) return json(429, { ok: false, error: 'rate_limited' }, headers)
     nextBody = {
       event_type: payload.event_type,
-      ip: clientIp(req, payload.ip),
+      ip: clientIp(req),
       detail: isObject(payload.detail) ? payload.detail : {},
     }
   } else if (type === 'error') {
