@@ -6,6 +6,8 @@ import { useToast } from '@/components/ui/Toast'
 import { AssigneePicker } from '@/components/AssigneePicker'
 import { BranchPicker } from '@/components/BranchPicker'
 import { LocationCapture } from '@/components/LocationCapture'
+import { useQueryClient } from '@tanstack/react-query'
+import { UpgradeToProModal, parsePlanLimitError } from '@/components/UpgradeToProModal'
 
 // Crear cliente en pantalla propia (como crear préstamo): antes el formulario vivía al
 // final de la lista de Clientes y había que deslizar hasta abajo para verlo. Trae TODAS
@@ -24,6 +26,8 @@ export function NewClient() {
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  const [upgradeReason, setUpgradeReason] = useState<ReturnType<typeof parsePlanLimitError>>(null)
+  const qc = useQueryClient()
 
   async function createClient(e: FormEvent) {
     e.preventDefault()
@@ -31,6 +35,17 @@ if (saving) return
     if (!name.trim()) { setMsg('El nombre es obligatorio.'); return }
     setSaving(true)
     setMsg(null)
+    // Cédula duplicada dentro del negocio, con o sin guiones: mensaje claro
+    // antes de insertar (el índice único normalizado es el respaldo).
+    const docNorm = documentId.replace(/[^0-9]/g, '')
+    if (docNorm) {
+      const { data: existing } = await supabase.from('clients').select('document_id').not('document_id', 'is', null).is('deleted_at', null)
+      if ((existing ?? []).some((c: any) => String(c.document_id).replace(/[^0-9]/g, '') === docNorm)) {
+        setSaving(false)
+        setMsg('Esa cédula ya está registrada en otro cliente.')
+        return
+      }
+    }
     const { error } = await supabase.from('clients').insert({
       full_name: name.trim(),
       phone: phone.trim() || null,
@@ -44,7 +59,15 @@ if (saving) return
       location_captured_at: location ? new Date().toISOString() : null
     })
     setSaving(false)
-    if (error) { setMsg(error.message.includes('row-level security policy') ? 'Tu rol es de solo lectura.' : 'No se pudo crear el cliente: ' + error.message); return }
+    if (error) {
+      const planReason = parsePlanLimitError(error.message)
+      if (planReason) { setUpgradeReason(planReason); return }
+      if (error.message.includes('clients_document')) { setMsg('Esa cédula ya está registrada en otro cliente.'); return }
+      setMsg(error.message.includes('row-level security policy') ? 'Tu rol es de solo lectura.' : 'No se pudo crear el cliente: ' + error.message)
+      return
+    }
+    void qc.invalidateQueries({ queryKey: ['nuevo_clients'] })
+    void qc.invalidateQueries({ queryKey: ['nuevo_clients_select'] })
     toast.success('Cliente creado.')
     navigate('/clientes', { replace: true })
   }
@@ -79,6 +102,7 @@ if (saving) return
           <button type="button" onClick={() => navigate('/clientes')} className="rounded-xl bg-[var(--nc-soft)] px-4 py-3 text-sm font-medium text-[var(--nc-text)]">Cancelar</button>
         </div>
       </form>
+      {upgradeReason && <UpgradeToProModal reason={upgradeReason} onClose={() => setUpgradeReason(null)} />}
     </div>
   )
 }
