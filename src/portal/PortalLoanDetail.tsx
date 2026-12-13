@@ -49,7 +49,7 @@ export function PortalLoanDetail() {
               <div><p className="t-label">Capital original</p><p className="money font-medium text-content">RD$ {money(data.loan.principal)}</p></div>
               <div><p className="t-label">Capital pendiente</p><p className="money font-medium text-content">RD$ {money(data.loan.current_principal)}</p></div>
               <div><p className="t-label">Tasa</p><p className="font-medium text-content">{data.loan.interest_rate}%</p></div>
-              <div><p className="t-label">Frecuencia</p><p className="font-medium text-content capitalize">{data.loan.frequency === 'weekly' ? 'Semanal' : data.loan.frequency === 'biweekly' ? 'Quincenal' : 'Mensual'}</p></div>
+              <div><p className="t-label">Frecuencia</p><p className="font-medium text-content capitalize">{data.loan.frequency === 'daily' ? 'Diaria' : data.loan.frequency === 'weekly' ? 'Semanal' : data.loan.frequency === 'biweekly' ? 'Quincenal' : 'Mensual'}</p></div>
             </div>
           </div>
 
