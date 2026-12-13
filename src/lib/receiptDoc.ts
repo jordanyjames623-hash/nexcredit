@@ -80,7 +80,10 @@ export function receiptShareText(input: ReceiptDocInput): string {
     `Cliente: ${input.clientName}\nPréstamo PR-${String(input.loanNumber).padStart(4, '0')}\n` +
     `Tipo: ${typeLabel(p)}${cuota ? ` · ${cuota}` : ''}\n` +
     `Capital: RD$ ${money(p.principal_amount)} · Interés: RD$ ${money(p.interest_amount)} · Mora: RD$ ${money(p.late_fee_amount)}\n` +
-    `Total pagado: RD$ ${money(p.total_amount)}\nFecha: ${date}${time ? ` ${time}` : ''}`
+    `Total pagado: RD$ ${money(p.total_amount)}\nFecha: ${date}${time ? ` ${time}` : ''}` +
+    (p.pending_total_after !== null && p.pending_total_after !== undefined
+      ? `\nTotal a cobrar pendiente: RD$ ${money(p.pending_total_after)}`
+      : '')
 }
 
 // Logo en círculo (como la previa de la app). Si no carga (sin conexión, sin CORS),
@@ -161,6 +164,7 @@ export function buildReceiptHtml(input: ReceiptDocInput): string {
     '<div class="foot">' +
     (p.pending_principal_after !== null && p.pending_principal_after !== undefined ? `<p>Capital pendiente: RD$ ${esc(money(p.pending_principal_after))}</p>` : '') +
     (p.next_due_date ? `<p>Próxima cuota: ${esc(shortDate(p.next_due_date))} · RD$ ${esc(money(p.next_installment_amount))}</p>` : '') +
+    (p.pending_total_after !== null && p.pending_total_after !== undefined ? `<p style="font-weight:700;color:#000;font-size:13px;margin-top:6px">Total a cobrar pendiente: RD$ ${esc(money(p.pending_total_after))}</p>` : '') +
     (input.footer ? `<p style="text-align:center;margin-top:10px">${esc(input.footer)}</p>` : '') +
     '</div>' +
     '<div class="actions"><button class="print-btn">Imprimir / PDF</button></div>' +
@@ -285,6 +289,17 @@ function drawReceipt(doc: jsPDF, input: ReceiptDocInput, logo: string | null): n
   if (p.next_due_date) {
     doc.text(`Próxima cuota: ${shortDate(p.next_due_date)}  ·  RD$ ${money(p.next_installment_amount)}`, MX, y)
     y += 12
+  }
+  if (p.pending_total_after !== null && p.pending_total_after !== undefined) {
+    y += 2
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(10)
+    doc.setTextColor(...TEXT)
+    doc.text(`Total a cobrar pendiente: RD$ ${money(p.pending_total_after)}`, MX, y)
+    y += 12
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9)
+    doc.setTextColor(...MUTED)
   }
   if (input.footer) {
     y += 6
