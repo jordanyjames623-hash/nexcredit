@@ -1,3 +1,6 @@
+// AVISO (2026-12-13): la versión DESPLEGADA de push-notify difiere de este archivo
+// (usa delivery_key y ya limpia suscripciones 404/410). No redesplegar este archivo
+// sin reconciliar antes con el código desplegado en el panel de Supabase.
 // push-notify: envía un aviso push por cada cuota que vence hoy y por cada cuota
 // recién vencida (primer día de atraso). Se ejecuta una vez al día (7 AM AST).
 // Un aviso por cuota y usuario: push_deliveries evita reenvíos.
