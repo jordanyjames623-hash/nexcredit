@@ -263,6 +263,9 @@ export function buildReceiptTicket(input: ReceiptDocInput, width: 58 | 80): Uint
     t.wrapped(`Capital pendiente: RD$ ${money(p.pending_principal_after)}`)
   }
   if (p.next_due_date) t.wrapped(`Próxima cuota: ${shortDate(p.next_due_date)} · RD$ ${money(p.next_installment_amount)}`)
+  if (p.pending_total_after !== null && p.pending_total_after !== undefined) {
+    t.bold(true).row('Total a cobrar pendiente', `RD$ ${money(p.pending_total_after)}`).bold(false)
+  }
   if (input.footer) {
     t.line()
     t.center(input.footer)
