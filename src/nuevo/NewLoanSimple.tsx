@@ -47,7 +47,10 @@ export function NewLoanSimple() {
   // El metodo elegido decide solo, internamente, como se aplica la tasa: saldo decreciente
   // y frances siempre calculan con tasa por periodo; "Interes fijo" se separo en dos para
   // no tener que preguntarlo: sin importar el tiempo o por cuota.
-  const [displayMethod, setDisplayMethod] = useState<'flat_total' | 'flat_per_installment' | 'declining_balance' | 'french'>('flat_total')
+  const initialMethod = ['flat_total', 'flat_per_installment', 'declining_balance', 'french'].includes(params.get('metodo') ?? '')
+    ? (params.get('metodo') as 'flat_total' | 'flat_per_installment' | 'declining_balance' | 'french')
+    : 'flat_total'
+  const [displayMethod, setDisplayMethod] = useState<'flat_total' | 'flat_per_installment' | 'declining_balance' | 'french'>(initialMethod)
   const amortizationMethod = displayMethod === 'french' ? 'french' : displayMethod === 'declining_balance' ? 'declining_balance' : 'fixed_on_principal'
   const rateBasis = displayMethod === 'flat_total' ? 'per_term' : 'per_period'
   const [principal, setPrincipal] = useState(params.get('monto') ?? '')
