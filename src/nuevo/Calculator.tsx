@@ -131,8 +131,9 @@ export function Calculator() {
             <p className="flex justify-between"><span>Cuota mensual</span><span className="font-disp font-bold">RD$ {money0(calc.cuotaMensual)}</span></p>
           </div>
 
+          {/* La calculadora cotiza interés mensual; se pasa la tasa por cuota con método por cuota para que el préstamo nazca con el mismo interés total cotizado. */}
           <Link
-            to={`/prestamos/nuevo?monto=${monto}&tasa=${tasa}&cuotas=${calc.cuotas}&frecuencia=${frecuencia}`}
+            to={`/prestamos/nuevo?monto=${monto}&tasa=${tasa / (FACTOR[frecuencia] ?? 1)}&cuotas=${calc.cuotas}&frecuencia=${frecuencia}&metodo=flat_per_installment`}
             className="block rounded-xl bg-[#FEF3C7] py-3 text-center text-sm font-bold text-[#172554]"
           >
             Crear préstamo con estos números
