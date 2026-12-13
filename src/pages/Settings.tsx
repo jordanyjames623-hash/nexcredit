@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ChangeEvent } from 'react'
-import { supabase, callEdgeFunction } from '@/lib/supabase'
+import { createClient } from '@supabase/supabase-js'
+import { supabase, callEdgeFunction, supabaseUrl, supabaseAnonKey } from '@/lib/supabase'
 import { useAuth, type Business } from '@/contexts/AuthContext'
 import { CommissionSettingsPanel, RiskSettingsPanel } from '@/components/CommissionSettingsPanel'
 import { LoanProductsPanel } from '@/components/LoanProductsPanel'
@@ -261,7 +262,13 @@ function ChangeOwnPassword() {
     if (next.length < 8) { setError('La contraseña nueva debe tener al menos 8 caracteres.'); return }
     if (!session?.user.email) { setError('No se pudo identificar tu correo.'); return }
     setBusy(true)
-    const { error: reauthError } = await supabase.auth.signInWithPassword({ email: session.user.email, password: current })
+    // Reautenticar en un cliente aislado: hacerlo en el principal degradaría la
+    // sesión aal2 a aal1 y updateUser fallaría en cuentas con MFA activado.
+    const verifier = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    })
+    const { error: reauthError } = await verifier.auth.signInWithPassword({ email: session.user.email, password: current })
+    await verifier.auth.signOut({ scope: 'local' }).catch(() => {})
     if (reauthError) { setBusy(false); setError('Tu contraseña actual no es correcta.'); return }
     const { error: updateError } = await supabase.auth.updateUser({ password: next })
     if (updateError) { setBusy(false); setError(updateError.message); return }
