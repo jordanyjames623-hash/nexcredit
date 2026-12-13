@@ -163,7 +163,8 @@ async function ensureCharacteristic(): Promise<BtCharacteristic> {
   }
   for (const device of candidates) {
     try {
-      return await withTimeout(connectDevice(device), 4000)
+      // 2s: si tarda más, el gesto del toque expira y Chrome no abre el selector.
+      return await withTimeout(connectDevice(device), 2000)
     } catch {
       if (cached?.device === device) cached = null
     }
@@ -215,7 +216,8 @@ function encodeText(text: string): number[] {
   const bytes: number[] = []
   for (const ch of text) {
     const code = ch.charCodeAt(0)
-    if (code < 128) bytes.push(code)
+if (code >= 32 && code < 127) bytes.push(code)
+    else if (code < 32 || code === 127) bytes.push(0x20)
     else if (CP858[ch] !== undefined) bytes.push(CP858[ch])
     else if (ch === '—' || ch === '–') bytes.push(0x2d)
     else bytes.push(0x3f)
