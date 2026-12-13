@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   webBluetoothAvailable, getPrinterConfig, pairPrinter, forgetPrinter,
-  setPrinterWidth, printTestTicket, type PrinterConfig
+  setPrinterWidth, printTestTicket, isPrinterConnected, type PrinterConfig
 } from '@/lib/thermalPrinter'
 
 // Emparejar la impresora térmica Bluetooth de este teléfono. La configuración se
@@ -9,6 +9,7 @@ import {
 // la suya. Solo Chrome en Android; ver thermalPrinter.ts.
 export function PrinterSettingsPanel() {
   const [config, setConfig] = useState<PrinterConfig | null>(() => getPrinterConfig())
+  const [connected, setConnected] = useState(() => isPrinterConnected())
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -35,19 +36,24 @@ export function PrinterSettingsPanel() {
       }
     } finally {
       setBusy(false)
+      setConnected(isPrinterConnected())
     }
   }
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-content-muted">
-        Empareja tu impresora térmica Bluetooth una vez y el botón <strong>Imprimir recibo</strong> se
-        conectará solo y mandará el ticket directo. Solo funciona en Chrome de Android.
+        Guarda tu impresora térmica Bluetooth aquí y el botón <strong>Imprimir recibo</strong> mandará
+        el ticket directo. Si saliste de la app o apagaste la impresora, al imprimir se reconecta sola;
+        si Chrome muestra la lista de dispositivos, elígela una vez y el recibo sale igual.
+        Solo funciona en Chrome de Android.
       </p>
       <p className="text-sm text-content">
         {config
-          ? <>Impresora emparejada: <strong>{config.name}</strong></>
-          : 'Ninguna impresora emparejada en este teléfono.'}
+          ? connected
+            ? <>Impresora conectada: <strong>{config.name}</strong></>
+            : <>Impresora guardada: <strong>{config.name}</strong> (se conecta al imprimir)</>
+          : 'Ninguna impresora guardada en este teléfono.'}
       </p>
       <div>
         <p className="field-label">Ancho del papel</p>
@@ -79,7 +85,7 @@ export function PrinterSettingsPanel() {
         </button>
         {config && (
           <button disabled={busy} className="text-sm text-danger"
-            onClick={() => { forgetPrinter(); setConfig(null); setMessage('Impresora olvidada en este teléfono.'); setError(null) }}>
+            onClick={() => { forgetPrinter(); setConfig(null); setConnected(false); setMessage('Impresora olvidada en este teléfono.'); setError(null) }}>
             Olvidar
           </button>
         )}
