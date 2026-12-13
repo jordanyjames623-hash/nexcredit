@@ -19,8 +19,19 @@ export function freqStep(dateIso: string, frequency: string) {
   const d = new Date(dateIso + 'T00:00:00')
   if (frequency === 'weekly') d.setDate(d.getDate() + 7)
   else if (frequency === 'biweekly') d.setDate(d.getDate() + 14)
-  else d.setMonth(d.getMonth() + 1)
-  return d.toISOString().slice(0, 10)
+  else {
+    // Mensual sin desbordar: 31 ene + 1 mes = 28/29 feb, no 3 mar.
+    const day = d.getDate()
+    d.setDate(1)
+    d.setMonth(d.getMonth() + 1)
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+    d.setDate(Math.min(day, lastDay))
+  }
+  // Fecha local, no UTC (toISOString corría el día en RD de noche).
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${dd}`
 }
 
 // "Martes 25 de octubre" — como el encabezado de Inicio en la maqueta.
