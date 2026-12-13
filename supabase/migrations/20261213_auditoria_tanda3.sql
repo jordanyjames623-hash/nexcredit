@@ -1,0 +1,19 @@
+-- Tanda 3 de la auditoría 2026-12-13. APLICADA EN VIVO el 2026-12-13 (SQL Editor,
+-- transacción única, verificada). Este archivo documenta el cambio; no re-ejecutar
+-- a ciegas: close_cash_session cambió de firma (p_close_password) y las funciones
+-- del portal se parchearon con reemplazos protegidos sobre la definición viva.
+--
+-- 1) private.log_client_activity: DELETE y borrado lógico registran
+--    client_deleted usando la fila vieja (antes referenciaba NEW, nulo en DELETE).
+-- 2) public.log_report_export: revoke execute from public, anon.
+-- 3) public.create_loan: rechaza mora negativa y asignado que no sea miembro
+--    activo del negocio.
+-- 4) private.is_read_only: marcador explícito permissions.read_only (con respaldo
+--    a la regla anterior si la clave no existe) + backfill preservando el estado.
+-- 5) close_passwords.failed_attempts/locked_until; verify_close_password bloquea
+--    15 minutos tras 5 fallos; public.reset_close_password(p_user_id) solo dueño.
+-- 6) public.close_cash_session(..., p_close_password): en sesiones de ruteo con
+--    clave configurada, el servidor valida la clave (antes solo el cliente).
+-- 7) Portal: client_portal_login/generate_portal_unlock_code/confirm_portal_unlock
+--    comparan la cédula normalizada (solo dígitos) e índice único
+--    clients_document_norm_uidx por (business_id, cédula normalizada).
