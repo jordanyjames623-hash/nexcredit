@@ -23,7 +23,7 @@ const METHOD_OPTIONS = [
 type AdvKey = 'cuota_mora' | 'interes' | 'parcial' | 'capital' | 'adelantadas' | 'saldar'
 
 type InstRow = {
-  number: number; effective_status: string
+  number: number; effective_status: string; due_date: string
   principal_due: number; interest_due: number; late_fee_accrued: number
   principal_paid: number; interest_paid: number; late_fee_paid: number
   total_due: number; total_paid: number; total_pending: number
@@ -91,7 +91,7 @@ export function RegisterPayment() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('installment_details')
-        .select('number, effective_status, principal_due, interest_due, late_fee_accrued, principal_paid, interest_paid, late_fee_paid, total_due, total_paid, total_pending')
+        .select('number, effective_status, due_date, principal_due, interest_due, late_fee_accrued, principal_paid, interest_paid, late_fee_paid, total_due, total_paid, total_pending')
         .eq('loan_id', loanId)
         .order('number')
       if (error) throw error
@@ -194,6 +194,20 @@ export function RegisterPayment() {
   // La cuota es la primera sin pagar antes del pago, salvo el abono a capital.
   function receiptInput(): ReceiptDocInput {
     const successType = adv === 'interes' ? 'interest' : adv === 'capital' ? 'principal' : 'regular'
+    // Próxima cuota tras el pago: se caminan las cuotas sin pagar aplicando el
+    // monto en orden, como el servidor. Solo intereses mueve la cuota de fecha
+    // y abono a capital recalcula las cuotas: en esos dos no se estima.
+    const nextAfter = (() => {
+      if (adv === 'interes' || adv === 'capital') return null
+      let rem = payTotal
+      for (const row of unpaid) {
+        const pending = Math.max(0, Number(row.total_pending))
+        if (pending <= 0) continue
+        if (rem >= pending) { rem -= pending; continue }
+        return { due_date: row.due_date, amount: pending - rem }
+      }
+      return null
+    })()
     return {
       payment: {
         receipt_number: receipt!,
@@ -211,8 +225,8 @@ export function RegisterPayment() {
         pending_total_after: adv === 'capital' ? null
           : adv === 'interes' ? totalPendingAll
           : Math.max(0, totalPendingAll - payTotal),
-        next_due_date: null,
-        next_installment_amount: null,
+        next_due_date: nextAfter?.due_date ?? null,
+        next_installment_amount: nextAfter?.amount ?? null,
         payment_method: method,
         installment_number: adv === 'capital' ? null : next?.number ?? null,
         installment_total: adv === 'capital' ? null : total
