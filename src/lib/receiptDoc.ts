@@ -14,7 +14,7 @@
 //  - Compartir genera un PDF real (jsPDF) y lo manda como archivo: en el celular la
 //    hoja de compartir muestra WhatsApp y el PDF llega como documento.
 // Si el celular no acepta compartir archivos, el respaldo es el texto de siempre.
-import { jsPDF } from 'jspdf'
+import type { jsPDF } from 'jspdf'
 import type { ReceiptData } from '@/components/Receipt'
 import { money, shortDate, dateTime, PAYMENT_METHOD_LABEL } from '@/lib/format'
 
@@ -315,6 +315,7 @@ function drawReceipt(doc: jsPDF, input: ReceiptDocInput, logo: string | null): n
 // PDF en formato pequeño: primero se mide el alto del contenido y luego se crea la
 // página con ese alto exacto.
 export async function buildReceiptPdf(input: ReceiptDocInput): Promise<Blob> {
+  const { jsPDF } = await import('jspdf')
   let logo: string | null = null
   if (input.logoUrl) logo = await circularLogoDataUrl(input.logoUrl)
   const probe = new jsPDF({ unit: 'pt', format: [PAGE_W, 1200] })
