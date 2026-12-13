@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/Toast'
 const WIDGET_SRC = '/widget/nextex-chat.js'
 // Widget key for nexcredit in nextex (client_widgets.embed_key). Public identifier, not a secret.
 const WIDGET_EMBED_KEY = 'wdg_c5df95a06ac128e06440930ffa6e1a15'
-const ENDPOINT = 'https://capitalia-beta.vercel.app/api/v1/nextex'
+const ENDPOINT = import.meta.env.VITE_NEXTTEX_ENDPOINT ?? 'https://capitalia-beta.vercel.app/api/v1/nextex'
 
 export function NextexConnectionPanel() {
   const { business } = useAuth()
