@@ -15,6 +15,7 @@ import { PushSettings } from '@/components/PushSettings'
 import { PrinterSettingsPanel } from '@/components/PrinterSettingsPanel'
 import { ProPitchContent } from '@/components/UpgradeToProModal'
 import { applyTheme, getTheme, type NcTheme } from '@/nuevo/theme'
+import { isAllowedUploadAsync } from '@/lib/fileValidation'
 
 const PLAN_LABEL = { basic: 'Básico', pro: 'Pro', business: 'Business' } as const
 
@@ -202,6 +203,7 @@ function LogoUpload({ business, onUploaded }: { business: Business; onUploaded: 
     const ext = file.name.split('.').pop()?.toLowerCase() || ''
     if (!['png', 'jpg', 'jpeg', 'webp'].includes(ext)) { setError('Solo se permiten imágenes PNG, JPG o WEBP.'); return }
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) { setError('Solo se permiten imágenes PNG, JPG o WEBP.'); return }
+    if (!(await isAllowedUploadAsync(file, ['png', 'jpg', 'jpeg', 'webp'], ['image/png', 'image/jpeg', 'image/webp']))) { setError('El archivo no es una imagen válida.'); return }
     setError(null); setBusy(true)
     const path = `${business.id}/logo.${ext}`
 
