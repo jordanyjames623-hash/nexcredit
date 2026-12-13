@@ -6,7 +6,7 @@ export function OfflineBanner() {
 
   return (
     <div className="bg-danger px-4 py-2 text-center text-sm font-medium text-on-navy" role="status">
-      Sin conexión — estás viendo datos guardados. Los pagos y préstamos no se pueden registrar hasta reconectar.
+      Sin conexión — estás viendo datos guardados. Los pagos se guardan en este teléfono y se envían solos al reconectar.
     </div>
   )
 }
