@@ -740,7 +740,11 @@ function MarkOldPaymentsModal({ loanId, installments, onClose, onDone }: {
   const [progress, setProgress] = useState<number | null>(null)
   const toast = useToast()
 
-  const selected = installments.slice(0, count)
+  // Solo cuotas ya vencidas: una futura no puede estar pagada y el servidor
+  // rechaza pagos con fecha futura.
+  const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santo_Domingo' })
+  const eligible = installments.filter((i) => i.due_date <= todayIso)
+  const selected = eligible.slice(0, count)
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -750,7 +754,7 @@ function MarkOldPaymentsModal({ loanId, installments, onClose, onDone }: {
         const { data, error } = await supabase.rpc('register_payment', {
           p_loan_id: loanId, p_payment_type: 'regular', p_amount: null, p_principal: 0, p_interest: 0, p_late_fee: 0,
           p_idempotency_key: key, p_notes: 'Importado — pago anterior a usar NEXCREDIT', p_payment_method: 'cash',
-          p_paid_at: selected[idx].due_date
+          p_paid_at: selected[idx].due_date + 'T12:00:00-04:00'
         })
         if (error) throw new Error(`Cuota #${selected[idx].number}: ${error.message}`)
         void data
@@ -770,8 +774,8 @@ function MarkOldPaymentsModal({ loanId, installments, onClose, onDone }: {
         {error && <p className="rounded bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{error}</p>}
         <div>
           <label className="field-label" htmlFor="old-count">¿Cuántas cuotas ya se pagaron?</label>
-          <input id="old-count" type="number" min={1} max={installments.length} className="field-input"
-            value={count} onChange={(e) => setCount(Math.max(1, Math.min(installments.length, Number(e.target.value))))} />
+          <input id="old-count" type="number" min={1} max={eligible.length} className="field-input"
+            value={count} onChange={(e) => setCount(Math.max(1, Math.min(eligible.length, Number(e.target.value))))} />
         </div>
         {selected.length > 0 && (
           <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-line p-2 text-sm text-content-muted">
