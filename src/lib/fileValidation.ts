@@ -6,8 +6,20 @@ export function getFileExtension(name: string): string {
   return parts.length > 1 ? (parts.pop() ?? '').toLowerCase() : ''
 }
 
+// La extensión y el MIME deben corresponderse: un .png con type application/pdf
+// (o al revés) no pasa aunque ambos estén en sus listas.
+const EXT_MIME: Record<string, string[]> = {
+  png: ['image/png'],
+  jpg: ['image/jpeg'],
+  jpeg: ['image/jpeg'],
+  webp: ['image/webp'],
+  pdf: ['application/pdf']
+}
 export function isAllowedUpload(file: File, allowedExtensions: string[], allowedTypes: string[]): boolean {
-  return allowedExtensions.includes(getFileExtension(file.name)) && allowedTypes.includes(file.type)
+  const ext = getFileExtension(file.name)
+  if (!allowedExtensions.includes(ext) || !allowedTypes.includes(file.type)) return false
+  const expected = EXT_MIME[ext]
+  return !expected || expected.includes(file.type)
 }
 
 const MAGIC: Record<string, number[][]> = {
@@ -21,7 +33,17 @@ export async function hasValidMagicBytes(file: File): Promise<boolean> {
   const ext = getFileExtension(file.name)
   const signatures = MAGIC[ext]
   if (!signatures) return false
-  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+  // jsdom y navegadores viejos no traen Blob.arrayBuffer: respaldo con FileReader.
+  const slice = file.slice(0, 12)
+  const buf = typeof slice.arrayBuffer === 'function'
+    ? await slice.arrayBuffer()
+    : await new Promise<ArrayBuffer>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result as ArrayBuffer)
+        reader.onerror = () => reject(reader.error)
+        reader.readAsArrayBuffer(slice)
+      })
+  const head = new Uint8Array(buf)
   const matches = (sig: number[]) => sig.every((b, i) => head[i] === b)
   if (!signatures.some(matches)) return false
   if (ext === 'webp') return head[8] === 0x57 && head[9] === 0x45 && head[10] === 0x42 && head[11] === 0x50
