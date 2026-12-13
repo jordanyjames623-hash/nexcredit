@@ -15,7 +15,7 @@ const ALLOWED_ORIGINS = ['https://capitalia-beta.vercel.app', 'http://localhost:
         'Access-Control-Allow-Methods': 'POST, OPTIONS',
       }
      }
-/ Lee el claim `aal` del JWT del llamador (sin verificar la firma: la firma ya
+// Lee el claim `aal` del JWT del llamador (sin verificar la firma: la firma ya
 // la verificó asCaller.auth.getUser). Devuelve null si no se puede leer.
 function jwtAal(authHeader: string): string | null {
   try {
