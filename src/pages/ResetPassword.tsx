@@ -16,8 +16,11 @@ export function ResetPassword() {
   async function saveNewPassword() {
     setBusy(true)
     const { error } = await supabase.auth.updateUser({ password })
+    if (error) { setBusy(false); setChallengeFactorId(null); setError(error.message); return }
+    // Cerrar las demás sesiones: si la contraseña se restableció por un
+    // compromiso, ninguna sesión anterior debe seguir viva.
+    await supabase.auth.signOut({ scope: 'others' }).catch(() => {})
     setBusy(false)
-    if (error) { setChallengeFactorId(null); setError(error.message); return }
     setDone(true)
     setTimeout(() => navigate('/', { replace: true }), 1200)
   }
