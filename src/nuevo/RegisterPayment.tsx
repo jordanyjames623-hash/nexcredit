@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { money0, initials, avatarColor } from './lib'
 import { useAuth } from '@/contexts/AuthContext'
 import { openReceiptPrintTab, shareReceipt, type ReceiptDocInput } from '@/lib/receiptDoc'
+import { tryPrintReceiptThermal } from '@/lib/thermalPrinter'
 
 // Registrar pago de la maqueta: tarjeta del cliente, monto de la siguiente cuota sin
 // pagar, pildoras de metodo y Confirmar pago. Al confirmar, el formulario se reemplaza
@@ -268,10 +269,14 @@ export function RegisterPayment() {
             Compartir recibo
           </button>
           <button
-              onClick={() => {
-                // Mismo patrón que el modal de recibo: pestaña imprimible; si el
-                // navegador la bloquea, imprime la pantalla actual.
-                if (!openReceiptPrintTab(receiptInput())) window.print()
+              onClick={async () => {
+                // Con impresora Bluetooth emparejada (Configuración → Impresora) el
+                // ticket sale directo; si no hay o falla, vista de imprimir de siempre.
+                const input = receiptInput()
+                const result = await tryPrintReceiptThermal(input)
+                if (result === 'printed') return
+                if (result === 'failed') window.alert('No se pudo imprimir en la impresora Bluetooth. Se abrirá la vista de imprimir.')
+                if (!openReceiptPrintTab(input)) window.print()
               }}
             className="block w-full rounded-xl bg-[var(--nc-soft)] py-3 text-center text-sm font-medium text-[var(--nc-text)]"
         >
