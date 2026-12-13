@@ -18,10 +18,10 @@ export function ProtectedRoute() {
   const [mfaNonce, setMfaNonce] = useState(0)
   const [noAccess, setNoAccess] = useState(false)
   useEffect(() => {
-    if (!session || membership) { setNoAccess(false); return }
+    if (!session || membership || mfaState !== 'ok') { setNoAccess(false); return }
     const t = window.setTimeout(() => setNoAccess(true), 6000)
     return () => window.clearTimeout(t)
-  }, [session, membership])
+  }, [session, membership, mfaState])
 
   // SEC-NEW-01: el chequeo de MFA depende solo de la sesión. Con la guarda AAL2 en el
   // servidor, una sesión aal1 no carga membresía; esperar por ella dejaría el reto sin salir.
