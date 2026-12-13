@@ -32,7 +32,7 @@ export function Payments() {
     setLoadingReceiptId(p.id)
     const { data, error } = await supabase
       .from('payment_details')
-      .select('receipt_number, payment_type, paid_at, principal_amount, interest_amount, late_fee_amount, total_amount, pending_principal_after, next_due_date, next_installment_amount, status, payment_method')
+      .select('receipt_number, payment_type, paid_at, principal_amount, interest_amount, late_fee_amount, total_amount, pending_principal_after, pending_total_after, next_due_date, next_installment_amount, status, payment_method')
       .eq('id', p.id)
       .single()
     setLoadingReceiptId(null)
