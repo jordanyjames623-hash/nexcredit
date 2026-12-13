@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
-import { money0, initials, avatarColor } from './lib'
+import { money0, initials, avatarColor, freqStep } from './lib'
 import { useAuth } from '@/contexts/AuthContext'
 import { openReceiptPrintTab, shareReceipt, type ReceiptDocInput } from '@/lib/receiptDoc'
 import { tryPrintReceiptThermal } from '@/lib/thermalPrinter'
+import { enqueuePayment } from '@/lib/paymentQueue'
 
 // Registrar pago de la maqueta: tarjeta del cliente, monto de la siguiente cuota sin
 // pagar, pildoras de metodo y Confirmar pago. Al confirmar, el formulario se reemplaza
@@ -64,17 +65,19 @@ function walkRegular(unpaid: InstRow[], amount: number) {
 export function RegisterPayment() {
   const { loanId } = useParams()
   const { business } = useAuth()
+  const qc = useQueryClient()
   const [method, setMethod] = useState('cash')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [receipt, setReceipt] = useState<number | null>(null)
+  const [queued, setQueued] = useState(false)
 
   const loanQuery = useQuery({
     queryKey: ['nuevo_rp_loan', loanId],
     queryFn: async () => {
-      const { data, error } = await supabase.from('loans').select('id, loan_number, status, client_id, current_principal').eq('id', loanId).single()
+      const { data, error } = await supabase.from('loans').select('id, loan_number, status, client_id, current_principal, frequency').eq('id', loanId).single()
       if (error) throw error
-      return data as { id: string; loan_number: number; status: string; client_id: string; current_principal: number }
+      return data as { id: string; loan_number: number; status: string; client_id: string; current_principal: number; frequency: string }
     }
   })
   const clientQuery = useQuery({
@@ -112,6 +115,7 @@ export function RegisterPayment() {
   const nextParts = next ? partsOf(next) : { m: 0, i: 0, p: 0 }
   const totalPendingAll = unpaid.reduce((s, i) => s + Number(i.total_pending), 0)
   const totalPendingInterest = unpaid.reduce((s, i) => s + Math.max(0, Number(i.interest_due) - Number(i.interest_paid)), 0)
+  const totalPendingMora = unpaid.reduce((s, i) => s + Math.max(0, Number(i.late_fee_accrued) - Number(i.late_fee_paid)), 0)
   const currentPrincipal = Number(loan?.current_principal ?? 0)
   const nextPending = next ? Number(next.total_pending) : 0
 
@@ -152,6 +156,12 @@ export function RegisterPayment() {
     : adv === 'adelantadas' ? totalPendingAll
     : totalPendingAll
   const payInvalid = adv !== null && (payTotal <= 0 || payTotal > payCap)
+
+  // Llave de idempotencia estable por intento: si la respuesta se pierde y se
+  // vuelve a tocar Confirmar con los mismos datos, el servidor devuelve el pago
+  // ya registrado en vez de cobrar otra cuota. Cambiar monto/método/opción la renueva.
+  const idempotencyKeyRef = useRef(crypto.randomUUID())
+  useEffect(() => { idempotencyKeyRef.current = crypto.randomUUID() }, [loanId, adv, payTotal, method])
   const preview = adv === 'interes'
     ? { mora: 0, interes: payTotal, capital: 0 }
     : adv === 'capital'
@@ -171,24 +181,61 @@ export function RegisterPayment() {
     setError(null)
     const rpcType = adv === 'interes' ? 'interest' : adv === 'capital' ? 'principal' : 'regular'
     const rpcAmount = adv === null ? null : adv === 'adelantadas' ? adelantadasTotal : payTotal
-    const { data, error } = await supabase.rpc('register_payment', {
+    const args = {
       p_loan_id: loanId,
       p_payment_type: rpcType,
       p_amount: rpcAmount,
       p_principal: 0,
       p_interest: 0,
       p_late_fee: 0,
-      p_idempotency_key: crypto.randomUUID(),
+      p_idempotency_key: idempotencyKeyRef.current,
       p_notes: notes.trim() || null,
       p_payment_method: method,
       p_paid_at: new Date().toISOString()
-    })
+    }
+    // Sin señal: el pago se guarda cifrado en este teléfono y se envía solo al
+    // reconectar, con la misma llave de idempotencia (nunca se cobra dos veces).
+    async function queueOffline() {
+      await enqueuePayment({
+        idempotency_key: args.p_idempotency_key,
+        loan_id: loanId!,
+        loan_number: loan?.loan_number ?? 0,
+        client_name: clientQuery.data?.full_name ?? '',
+        payment_type: rpcType,
+        amount: rpcAmount,
+        principal: 0,
+        interest: 0,
+        late_fee: 0,
+        payment_method: method,
+        notes: args.p_notes,
+      })
+      setQueued(true)
+      setPaidLabel(adv === null ? 'Cuota regular' : ADV_LABEL[adv])
+    }
+    if (!navigator.onLine) {
+      try { await queueOffline() } catch { setError('No se pudo guardar el pago sin conexión.') }
+      setSaving(false)
+      return
+    }
+    const { data, error } = await supabase.rpc('register_payment', args)
+    if (error) {
+      // Sin código de Postgres = la petición no llegó: se encola igual que offline.
+      if (!(error as any)?.code) {
+        try { await queueOffline(); setSaving(false); return } catch { /* sigue al error */ }
+      }
+      setSaving(false)
+      setError(error.message)
+      return
+    }
     setSaving(false)
-    if (error) { setError(error.message); return }
     const n = (data as any)?.receipt_number ?? (data as any)?.receiptNumber ?? null
     setReceipt(typeof n === 'number' ? n : null)
     setPaidLabel(adv === null ? 'Cuota regular' : ADV_LABEL[adv])
     setSettled((data as any)?.loan_status === 'paid')
+    // Refrescar tablero, insignias y listas: sin esto seguían mostrando la
+    // cuota como pendiente hasta que vencía la caché.
+    void qc.invalidateQueries()
+    idempotencyKeyRef.current = crypto.randomUUID()
   }
   // Mismo recibo para Compartir e Imprimir: un solo origen, sin duplicar el objeto.
   // La cuota es la primera sin pagar antes del pago, salvo el abono a capital.
@@ -198,7 +245,13 @@ export function RegisterPayment() {
     // monto en orden, como el servidor. Solo intereses mueve la cuota de fecha
     // y abono a capital recalcula las cuotas: en esos dos no se estima.
     const nextAfter = (() => {
-      if (adv === 'interes' || adv === 'capital') return null
+      if (adv === 'capital') return null
+      if (adv === 'interes') {
+        // La cuota se mueve un período y la mora se limpia: la próxima cuota es
+        // la misma, en la fecha nueva, por capital + interés pendientes.
+        if (!next) return null
+        return { due_date: freqStep(next.due_date, loan?.frequency ?? 'monthly'), amount: nextParts.p + nextParts.i }
+      }
       let rem = payTotal
       for (const row of unpaid) {
         const pending = Math.max(0, Number(row.total_pending))
@@ -223,7 +276,7 @@ export function RegisterPayment() {
         // pagar). Solo intereses: la cuota se mueve y el total no baja. Abono a
         // capital: las cuotas se recalculan en el servidor, no se muestra estimado.
         pending_total_after: adv === 'capital' ? null
-          : adv === 'interes' ? totalPendingAll
+          : adv === 'interes' ? Math.max(0, totalPendingAll - totalPendingMora)
           : Math.max(0, totalPendingAll - payTotal),
         next_due_date: nextAfter?.due_date ?? null,
         next_installment_amount: nextAfter?.amount ?? null,
@@ -270,16 +323,17 @@ export function RegisterPayment() {
     <div className="space-y-4">
       <h1 className="text-[28px] font-bold leading-tight text-[var(--nc-text)]">Registrar pago</h1>
 
-      {receipt !== null ? (
+      {receipt !== null || queued ? (
         <div className="space-y-3">
           <div className="rounded-2xl bg-[var(--nc-card)] p-6 text-center">
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-500 text-white"><Check size={26} /></span>
-            <p className="mt-3 text-lg font-bold text-[var(--nc-text)]">Pago registrado</p>
-            <p className="text-sm text-[var(--nc-muted)]">Recibo #{receipt} generado</p>
+            <p className="mt-3 text-lg font-bold text-[var(--nc-text)]">{queued ? 'Pago guardado sin conexión' : 'Pago registrado'}</p>
+            <p className="text-sm text-[var(--nc-muted)]">{queued ? 'Se enviará solo al recuperar la señal. No lo registres de nuevo.' : `Recibo #${receipt} generado`}</p>
             {paidLabel && <p className="text-sm text-[var(--nc-muted)]">{paidLabel}</p>}
             <p className="text-sm text-[var(--nc-muted)]">Desglose: mora RD$ {money0(preview.mora)} · interés RD$ {money0(preview.interes)} · capital RD$ {money0(preview.capital)}</p>
             {settled && <p className="mt-1 text-sm font-semibold text-green-500">Préstamo saldado</p>}
           </div>
+          {receipt !== null && (<>
           <button
             onClick={async () => {
               await shareReceipt(receiptInput())
@@ -302,6 +356,7 @@ export function RegisterPayment() {
         >
             Imprimir recibo
           </button>
+          </>)}
           <Link to="/" className="block rounded-xl bg-[var(--nc-soft)] py-3 text-center text-sm font-medium text-[var(--nc-text)]">Volver a inicio</Link>
         </div>
       ) : (
