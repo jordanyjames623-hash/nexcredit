@@ -1,6 +1,8 @@
-// Impresora térmica Bluetooth (BLE) desde el navegador: se empareja una vez en
-// Configuración → Impresora y al imprimir el recibo se conecta sola y manda el
-// ticket en ESC/POS, sin pasar por el diálogo de imprimir ni por apps como RawBT.
+// Impresora térmica Bluetooth (BLE) desde el navegador: se guarda en
+// Configuración → Impresora y al imprimir el recibo se reconecta sola; si el
+// navegador ya no recuerda el emparejamiento (app cerrada, impresora apagada),
+// el propio toque de Imprimir abre el selector de Chrome para elegirla una vez
+// y el ticket sale en ESC/POS, sin diálogo de imprimir ni apps como RawBT.
 //
 // Solo funciona en Chrome de Android: Safari (iPhone) no tiene Web Bluetooth y las
 // impresoras Bluetooth clásico (SPP) no aparecen en la búsqueda; esas siguen con
@@ -21,7 +23,7 @@ type BtServer = {
   connect: () => Promise<BtServer>
   getPrimaryServices: () => Promise<BtService[]>
 }
-type BtDevice = { id: string; name?: string; gatt?: BtServer }
+type BtDevice = { id: string; name?: string; gatt?: BtServer; addEventListener: (type: string, listener: () => void) => void }
 type BtApi = {
   requestDevice: (options: unknown) => Promise<BtDevice>
   getDevices?: () => Promise<BtDevice[]>
@@ -93,12 +95,33 @@ async function findWritableCharacteristic(server: BtServer): Promise<BtCharacter
   throw new Error('La impresora no acepta impresión por Bluetooth BLE.')
 }
 
+const listenedDevices = new WeakSet<object>()
+
 async function connectDevice(device: BtDevice): Promise<BtCharacteristic> {
   if (!device.gatt) throw new Error('La impresora no tiene Bluetooth BLE.')
+  if (!listenedDevices.has(device)) {
+    listenedDevices.add(device)
+    device.addEventListener('gattserverdisconnected', () => {
+      if (cached?.device === device) cached = null
+    })
+  }
   const server = device.gatt.connected ? device.gatt : await device.gatt.connect()
   const characteristic = await findWritableCharacteristic(server)
   cached = { device, characteristic }
   return characteristic
+}
+
+export function isPrinterConnected(): boolean {
+  return !!cached?.device.gatt?.connected
+}
+
+// Conectar puede colgarse si la impresora está apagada; con límite para no
+// perder el gesto del toque que permite abrir el selector de Chrome.
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error('La impresora no respondió.')), ms))
+  ])
 }
 
 // Empareja: Chrome muestra su selector (la primera vez no se puede saltar).
@@ -117,22 +140,40 @@ export async function pairPrinter(): Promise<PrinterConfig> {
   return config
 }
 
+// Al imprimir: si la conexión sigue viva se usa; si no, se intenta reconectar
+// sin selector cuando Chrome recuerda el permiso, y si tampoco, el mismo toque
+// de Imprimir abre el selector para emparejar en el momento. El emparejamiento
+// no sobrevive a cerrar la app ni a apagar la impresora, así que este es el
+// camino normal, no un error.
 async function ensureCharacteristic(): Promise<BtCharacteristic> {
   if (cached?.device.gatt?.connected) return cached.characteristic
-  if (cached) return connectDevice(cached.device)
   const bt = bluetooth()
   const config = getPrinterConfig()
   if (!bt || !config) throw new Error('No hay impresora emparejada.')
+  const candidates: BtDevice[] = []
+  if (cached) candidates.push(cached.device)
   if (bt.getDevices) {
-    const devices = await bt.getDevices()
-    const device = devices.find((d) => d.id === config.id)
-    if (device) return connectDevice(device)
+    try {
+      const devices = await bt.getDevices()
+      const byId = devices.find((d) => d.id === config.id)
+      const byName = devices.find((d) => d.name && d.name === config.name)
+      if (byId && !candidates.includes(byId)) candidates.push(byId)
+      if (byName && !candidates.includes(byName)) candidates.push(byName)
+    } catch { /* sigue al selector */ }
   }
-  throw new Error('La impresora no está disponible. Empareja de nuevo en Configuración → Impresora.')
+  for (const device of candidates) {
+    try {
+      return await withTimeout(connectDevice(device), 4000)
+    } catch {
+      if (cached?.device === device) cached = null
+    }
+  }
+  await pairPrinter()
+  if (!cached) throw new Error('No se pudo conectar con la impresora.')
+  return cached.characteristic
 }
 
-async function sendBytes(bytes: Uint8Array) {
-  const characteristic = await ensureCharacteristic()
+async function writeChunks(characteristic: BtCharacteristic, bytes: Uint8Array) {
   const withResponse = !!characteristic.properties.write
   const chunkSize = withResponse ? 180 : 100
   for (let i = 0; i < bytes.length; i += chunkSize) {
@@ -143,6 +184,18 @@ async function sendBytes(bytes: Uint8Array) {
       await characteristic.writeValueWithoutResponse(chunk)
       await new Promise((resolve) => setTimeout(resolve, 15))
     }
+  }
+}
+
+async function sendBytes(bytes: Uint8Array) {
+  try {
+    await writeChunks(await ensureCharacteristic(), bytes)
+  } catch (e) {
+    // Si el usuario canceló el selector no se reintenta. Cualquier otro fallo
+    // (conexión muerta tras apagar la impresora) reconecta y reintenta una vez.
+    if ((e as Error)?.name === 'NotFoundError') throw e
+    cached = null
+    await writeChunks(await ensureCharacteristic(), bytes)
   }
 }
 
@@ -290,17 +343,18 @@ export async function printTestTicket(): Promise<void> {
   await sendBytes(t.build())
 }
 
-export type ThermalPrintResult = 'printed' | 'not-configured' | 'failed'
+export type ThermalPrintResult = 'printed' | 'not-configured' | 'failed' | 'cancelled'
 
-// Imprime directo si hay impresora emparejada; si no hay, el llamador usa la
-// vista de imprimir de siempre. 'failed' = había impresora pero no se pudo.
+// Imprime directo si hay impresora guardada, reconectando o emparejando en el
+// momento si hace falta; si no hay, el llamador usa la vista de imprimir de
+// siempre. 'cancelled' = el usuario cerró el selector de Chrome sin elegir.
 export async function tryPrintReceiptThermal(input: ReceiptDocInput): Promise<ThermalPrintResult> {
   const config = getPrinterConfig()
   if (!config || !webBluetoothAvailable()) return 'not-configured'
   try {
     await sendBytes(buildReceiptTicket(input, config.width))
     return 'printed'
-  } catch {
-    return 'failed'
+  } catch (e) {
+    return (e as Error)?.name === 'NotFoundError' ? 'cancelled' : 'failed'
   }
 }
