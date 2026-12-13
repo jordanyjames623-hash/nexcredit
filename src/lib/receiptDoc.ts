@@ -81,6 +81,9 @@ export function receiptShareText(input: ReceiptDocInput): string {
     `Tipo: ${typeLabel(p)}${cuota ? ` · ${cuota}` : ''}\n` +
     `Capital: RD$ ${money(p.principal_amount)} · Interés: RD$ ${money(p.interest_amount)} · Mora: RD$ ${money(p.late_fee_amount)}\n` +
     `Total pagado: RD$ ${money(p.total_amount)}\nFecha: ${date}${time ? ` ${time}` : ''}` +
+    (p.next_due_date
+      ? `\nPróxima cuota: ${shortDate(p.next_due_date)} · RD$ ${money(p.next_installment_amount)}`
+      : '') +
     (p.pending_total_after !== null && p.pending_total_after !== undefined
       ? `\nTotal a cobrar pendiente: RD$ ${money(p.pending_total_after)}`
       : '')
