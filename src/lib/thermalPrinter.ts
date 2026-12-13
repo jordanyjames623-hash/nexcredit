@@ -323,7 +323,7 @@ export function buildReceiptTicket(input: ReceiptDocInput, width: 58 | 80): Uint
     t.line()
     t.center(input.footer)
   }
-  t.feed(4).cut()
+  t.feed(1)
   return t.build()
 }
 
@@ -339,7 +339,7 @@ export async function printTestTicket(): Promise<void> {
   t.line('Acentos: á é í ó ú ñ ¡¿')
   t.separator()
   t.row('Total de prueba', 'RD$ 1,000.00')
-  t.feed(4).cut()
+  t.feed(1)
   await sendBytes(t.build())
 }
 
