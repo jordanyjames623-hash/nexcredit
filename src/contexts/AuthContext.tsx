@@ -132,8 +132,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return membership.permissions?.[key] === true
   }
 
-  // SEC-003 (parcial): al cerrar sesión se borra la caché del service worker y las
-  // métricas del día guardadas, para que el siguiente usuario no vea datos del anterior.
+  // SEC-003 (parcial): al cerrar sesión se borra la caché del service worker,
+  // para que el siguiente usuario no vea datos del anterior.
   // NO se borra capitalia_payment_queue: son pagos pendientes (decisión JC, Tanda 2).
   async function clearLocalSessionData() {
     // SEC-NEW-07: borrar también la caché en memoria de React Query; si no, el
@@ -145,14 +145,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await Promise.all(names.filter((n) => n === 'capitalia-reads').map((n) => caches.delete(n)))
       }
     } catch { /* sin caché disponible: se ignora */ }
-    try {
-      const keys: string[] = []
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i)
-        if (k && k.startsWith('nc_metrics_day:')) keys.push(k)
-      }
-      keys.forEach((k) => localStorage.removeItem(k))
-    } catch { /* sin almacenamiento: se ignora */ }
+    // nc_metrics_day:* NO se borra al cerrar sesión: es solo la marca de que las
+    // métricas de hoy ya se enviaron a nextex; borrarla hacía que al volver a
+    // entrar se reenviaran y se contaran doble. No contiene datos del negocio.
   }
 
   async function signOut() {
