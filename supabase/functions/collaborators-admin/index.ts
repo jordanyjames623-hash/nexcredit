@@ -28,6 +28,7 @@ const validPermissions = new Set([
   'ruteo.open', 'ruteo.view_all',
   'reports.view_all', 'loans.view_all',
   'employees.manage',
+  'read_only',
 ])
 
 function sanitizePermissions(input: unknown): Record<string, boolean> {
@@ -119,7 +120,7 @@ Deno.serve(async (req) => {
     if (isManager) {
       delete clean['employees.manage']
       for (const key of Object.keys(clean)) {
-        if (clean[key] && callerPerms[key] !== true) delete clean[key]
+        if (key !== 'read_only' && clean[key] && callerPerms[key] !== true) delete clean[key]
       }
     }
     const { data: biz } = await admin.from('businesses').select('subscription_plan').eq('id', businessId).single()
