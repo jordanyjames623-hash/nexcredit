@@ -13,6 +13,7 @@ export type ReceiptData = {
   receipt_number: number; payment_type: string; paid_at: string; status?: string
   principal_amount: number; interest_amount: number; late_fee_amount: number; total_amount: number
   pending_principal_after: number | null; next_due_date: string | null; next_installment_amount: number | null
+  pending_total_after?: number | null
   payment_method?: string
   installment_number?: number | null; installment_total?: number | null
 }
@@ -119,6 +120,9 @@ export function Receipt({ payment, clientName, loanNumber, onClose }: {
           <div className="space-y-0.5 border-t border-line pt-3 text-xs text-content-muted">
             {payment.pending_principal_after !== null && <p>Capital pendiente: RD$ {money(payment.pending_principal_after)}</p>}
             {payment.next_due_date && <p>Próxima cuota: {shortDate(payment.next_due_date)} · RD$ {money(payment.next_installment_amount)}</p>}
+            {payment.pending_total_after !== null && payment.pending_total_after !== undefined && (
+              <p className="pt-1 text-sm font-semibold text-content">Total a cobrar pendiente: RD$ {money(payment.pending_total_after)}</p>
+            )}
           </div>
           {business?.receipt_footer && <p className="mt-3 text-center text-xs text-content-muted">{business.receipt_footer}</p>}
 
