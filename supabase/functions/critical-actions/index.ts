@@ -11,6 +11,20 @@ function corsHeaders(origin: string | null): Record<string, string> {
   }
 }
 
+// Lee el claim `aal` del JWT del llamador (sin verificar la firma: la firma ya
+// la verificó asCaller.auth.getUser). Devuelve null si no se puede leer.
+function jwtAal(authHeader: string): string | null {
+  try {
+    const token = authHeader.replace(/^Bearer\s+/i, '')
+    const part = token.split('.')[1]
+    const normalized = part.replace(/-/g, '+').replace(/_/g, '/')
+    const payload = JSON.parse(atob(normalized)) as { aal?: unknown }
+    return typeof payload.aal === 'string' ? payload.aal : null
+  } catch {
+    return null
+  }
+}
+
 Deno.serve(async (req) => {
   const headers = corsHeaders(req.headers.get('origin'))
   if (req.method === 'OPTIONS') return new Response('ok', { headers })
@@ -34,17 +48,30 @@ Deno.serve(async (req) => {
 
   if (!password || typeof password !== 'string') return json({ error: 'Debe indicar su contraseña actual' }, 400)
 
-  // Verificar la contraseña intentando iniciar sesión con ella (no crea una sesión nueva en el cliente)
-  const verifier = createClient(SUPABASE_URL, ANON_KEY)
+  const admin = createClient(SUPABASE_URL, SERVICE_KEY)
+
+  // Si la cuenta tiene un factor TOTP verificado, el token debe ser aal2 (haber
+  // pasado el reto). La contraseña sola (aal1) no basta para verificar ni para
+  // borrar todos los datos, igual que en collaborators-admin y platform-admin.
+  const { data: factors } = await admin.auth.mfa.listFactors({ userId: user.id })
+  const hasVerifiedTotp = (factors?.factors ?? []).some(
+    (f) => f.factor_type === 'totp' && f.status === 'verified',
+  )
+  if (hasVerifiedTotp && jwtAal(authHeader) !== 'aal2') {
+    return json({ error: 'Se requiere verificación de dos factores (MFA)' }, 403)
+  }
+
+  // Verificar la contraseña en un cliente aislado sin persistencia y cerrar solo
+  // esa sesión local: signOut() sin alcance cerraría todas las sesiones del usuario.
+  const verifier = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } })
   const { error: signInErr } = await verifier.auth.signInWithPassword({ email: user.email, password })
   if (signInErr) return json({ error: 'Contraseña incorrecta' }, 401)
-  await verifier.auth.signOut()
+  await verifier.auth.signOut({ scope: 'local' }).catch(() => {})
 
   if (action === 'verify_password') {
     return json({ ok: true })
   }
 
-  const admin = createClient(SUPABASE_URL, SERVICE_KEY)
   const { data: member, error: memberErr } = await admin
     .from('business_members')
     .select('business_id, role, is_active')
