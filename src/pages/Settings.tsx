@@ -11,6 +11,7 @@ import { ApiKeysPanel } from '@/components/ApiKeysPanel'
 import { NextexConnectionPanel } from '@/components/NextexConnectionPanel'
 import { MfaSettings } from '@/components/MfaSettings'
 import { PushSettings } from '@/components/PushSettings'
+import { PrinterSettingsPanel } from '@/components/PrinterSettingsPanel'
 import { ProPitchContent } from '@/components/UpgradeToProModal'
 import { applyTheme, getTheme, type NcTheme } from '@/nuevo/theme'
 
@@ -118,6 +119,9 @@ export function Settings() {
       </AccordionSection>
       <AccordionSection id="notificaciones" title="Notificaciones" openId={openSection} setOpenId={setOpenSection}>
         <PushSettings />
+      </AccordionSection>
+      <AccordionSection id="impresora" title="Impresora" openId={openSection} setOpenId={setOpenSection}>
+        <PrinterSettingsPanel />
       </AccordionSection>
 
       {isOwner && (
