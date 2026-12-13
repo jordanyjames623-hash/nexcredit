@@ -16,7 +16,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 //
 // Mientras no existan los 3 secretos, esta función responde con un error claro en vez de fallar feo.
 
-const ALLOWED_ORIGINS = ['https://capitalia-beta.vercel.app', 'http://localhost:5173']
+const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://capitalia-beta.vercel.app,http://localhost:5173').split(',').map((o) => o.trim()).filter(Boolean)
 function corsHeaders(origin: string | null): Record<string, string> {
   const allow = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
   return {
