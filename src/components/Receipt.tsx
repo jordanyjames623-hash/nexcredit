@@ -3,6 +3,7 @@ import { Printer, Share2, X } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { money, shortDate, dateTime, PAYMENT_METHOD_LABEL } from '@/lib/format'
 import { openReceiptPrintTab, shareReceipt, type ReceiptDocInput } from '@/lib/receiptDoc'
+import { tryPrintReceiptThermal } from '@/lib/thermalPrinter'
 
 const TYPE_LABEL: Record<string, string> = {
   regular: 'Cuota regular', principal: 'Abono a capital', interest: 'Interés', late_fee: 'Mora', custom: 'Personalizado'
@@ -45,10 +46,15 @@ export function Receipt({ payment, clientName, loanNumber, onClose }: {
     await shareReceipt(docInput())
   }
 
-  // Imprimir abre el recibo en una pestaña nueva imprimible: el iframe oculto no
-  // abría el diálogo en el celular (mismo arreglo que Contratos).
-  function print() {
-    if (!openReceiptPrintTab(docInput())) window.print()
+  // Con impresora Bluetooth emparejada (Configuración → Impresora) el ticket sale
+  // directo; si no hay o falla, pestaña imprimible de siempre (el iframe oculto no
+  // abría el diálogo en el celular).
+  async function print() {
+    const input = docInput()
+    const result = await tryPrintReceiptThermal(input)
+    if (result === 'printed') return
+    if (result === 'failed') window.alert('No se pudo imprimir en la impresora Bluetooth. Se abrirá la vista de imprimir.')
+    if (!openReceiptPrintTab(input)) window.print()
   }
 
   return (
