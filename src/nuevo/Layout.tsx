@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, Calculator, CreditCard, DollarSign, FileText, Home as HomeIcon, LayoutGrid, Plus, UserPlus, Users, X } from 'lucide-react'
+import { Banknote, Calculator, CreditCard, DollarSign, FileText, Home as HomeIcon, LayoutGrid, Plus, Route, UserPlus, Users, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
 import { GlobalSearch } from '@/components/layout/GlobalSearch'
@@ -146,6 +146,7 @@ export function Layout() {
           <SheetLink to="/prestamos/nuevo" icon={<DollarSign size={16} />} color="#2563EB" label="Nuevo préstamo" onClick={() => setSheet(false)} />
           <SheetLink to="/registrar-pago" icon={<CreditCard size={16} />} color="#F59E0B" label="Registrar pago" onClick={() => setSheet(false)} />
           <SheetLink to="/clientes/nuevo" icon={<UserPlus size={16} />} color="#22C55E" label="Nuevo cliente" onClick={() => setSheet(false)} />
+          <SheetLink to="/rutear" icon={<Route size={16} />} color="#8B5CF6" label="Rutear" onClick={() => setSheet(false)} />
           <SheetLink to="/calculadora" icon={<Calculator size={16} />} color="#EF4444" label="Calculadora" onClick={() => setSheet(false)} />
         </Sheet>
       )}
