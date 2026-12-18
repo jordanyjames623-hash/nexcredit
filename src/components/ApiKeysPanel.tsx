@@ -14,6 +14,7 @@ export function ApiKeysPanel() {
   const [newKey, setNewKey] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [confirmId, setConfirmId] = useState<string | null>(null)
 
   const keysQuery = useQuery({
     queryKey: ['api-keys'],
@@ -40,7 +41,7 @@ export function ApiKeysPanel() {
       const { error: rpcError } = await supabase.rpc('revoke_api_key', { p_id: id })
       if (rpcError) throw rpcError
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['api-keys'] }),
+    onSuccess: () => { setConfirmId(null); qc.invalidateQueries({ queryKey: ['api-keys'] }) },
     onError: (e: any) => setError(e.message ?? 'No se pudo revocar la llave.')
   })
 
@@ -94,7 +95,15 @@ export function ApiKeysPanel() {
               {k.revoked_at ? (
                 <span className="badge-neutral">Revocada</span>
               ) : (
-                <button onClick={() => { if (window.confirm('¿Revocar esta llave? Los sistemas que la usen dejarán de funcionar.')) revoke.mutate(k.id) }} className="text-xs font-medium text-danger hover:underline">Revocar</button>
+                confirmId === k.id ? (
+                  <span className="flex items-center gap-2 text-xs">
+                    <span className="text-content-muted">¿Revocar? Dejará de funcionar.</span>
+                    <button onClick={() => revoke.mutate(k.id)} disabled={revoke.isPending} className="font-medium text-danger hover:underline disabled:opacity-50">Sí, revocar</button>
+                    <button onClick={() => setConfirmId(null)} className="font-medium text-content-muted hover:underline">Cancelar</button>
+                  </span>
+                ) : (
+                  <button onClick={() => setConfirmId(k.id)} className="text-xs font-medium text-danger hover:underline">Revocar</button>
+                )
               )}
             </li>
           ))}
